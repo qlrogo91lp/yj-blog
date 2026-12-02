@@ -50,6 +50,21 @@ describe('CharacterCounter', () => {
     expect(screen.getByText('2자')).toBeInTheDocument();
   });
 
+  it('Intl.Segmenter가 없는 브라우저에서도 글자 수를 계산한다', async () => {
+    vi.stubGlobal('Intl', { NumberFormat: Intl.NumberFormat });
+    vi.resetModules();
+    const { CharacterCounter: CompatibleCounter } =
+      await import('./character-counter');
+    render(<CompatibleCounter />);
+
+    fireEvent.change(screen.getByRole('textbox'), {
+      target: { value: '한 😀' },
+    });
+
+    expect(screen.getByText('3자')).toBeInTheDocument();
+    expect(screen.getByText('2자')).toBeInTheDocument();
+  });
+
   it('내용이 있을 때만 복사 버튼을 활성화하고 입력한 내용을 그대로 복사한다', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal('navigator', { clipboard: { writeText } });
