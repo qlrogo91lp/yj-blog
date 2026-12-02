@@ -6,7 +6,10 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 
-const segmenter = new Intl.Segmenter('ko', { granularity: 'grapheme' });
+const segmenter =
+  typeof Intl.Segmenter === 'function'
+    ? new Intl.Segmenter('ko', { granularity: 'grapheme' })
+    : null;
 const numberFormat = new Intl.NumberFormat('ko-KR');
 const nonWhitespace = /\P{White_Space}/u;
 
@@ -16,7 +19,10 @@ export function CharacterCounter() {
   let total = 0;
   let withoutWhitespace = 0;
 
-  for (const { segment } of segmenter.segment(text)) {
+  // Count Unicode code points in browsers without grapheme segmentation.
+  const segments = segmenter?.segment(text) ?? text.normalize('NFC');
+  for (const part of segments) {
+    const segment = typeof part === 'string' ? part : part.segment;
     total += 1;
     if (nonWhitespace.test(segment)) {
       withoutWhitespace += 1;
