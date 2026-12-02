@@ -1,6 +1,6 @@
 import Image from 'next/image';
 import Link from 'next/link';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, Type } from 'lucide-react';
 import type { App } from '../_utils/apps-data';
 import { AppPlatformChips } from './app-platform-chips';
 
@@ -14,14 +14,23 @@ export function AppListItem({ app }: Props) {
       href={`/apps/${app.slug}`}
       className="group flex items-center gap-3 rounded-2xl border p-4 transition-colors hover:bg-muted/50"
     >
-      <Image
-        src={app.iconSrc}
-        alt={`${app.name} 앱 아이콘`}
-        width={56}
-        height={56}
-        sizes="56px"
-        className="size-14 flex-none rounded-xl"
-      />
+      {app.iconSrc ? (
+        <Image
+          src={app.iconSrc}
+          alt={`${app.name} 앱 아이콘`}
+          width={56}
+          height={56}
+          sizes="56px"
+          className="size-14 flex-none rounded-xl"
+        />
+      ) : (
+        <span
+          aria-hidden="true"
+          className="grid size-14 flex-none place-items-center rounded-xl bg-muted"
+        >
+          <Type size={24} />
+        </span>
+      )}
 
       <div className="min-w-0 flex-1">
         <AppPlatformChips platforms={app.platforms} />

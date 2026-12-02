@@ -66,7 +66,7 @@ export default function RootLayout({
           className={cn(
             geistSans.variable,
             geistMono.variable,
-            'antialiased min-w-100'
+            'antialiased min-w-100 has-[#character-counter]:min-w-0'
           )}
         >
           <ThemeProvider>
