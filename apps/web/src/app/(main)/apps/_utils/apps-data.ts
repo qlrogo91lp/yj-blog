@@ -6,7 +6,7 @@ export type App = {
   slug: string;
   name: string;
   description: string;
-  iconSrc: string;
+  iconSrc?: string;
   platforms: AppPlatform[];
   tags: string[];
   longDescription: string;
@@ -34,6 +34,16 @@ export const apps: App[] = [
     tags: ['테니스', '스포츠'],
     longDescription:
       '테니스 경기 중 점수를 빠르고 편리하게 카운트할 수 있는 iOS 앱입니다. 게임·세트·매치 단위로 점수를 자동 관리합니다.',
+    links: [],
+  },
+  {
+    slug: 'character-counter',
+    name: '글자 수 세기',
+    description: '이력서·자기소개서 글자 수 확인',
+    platforms: ['web'],
+    tags: ['글쓰기'],
+    longDescription:
+      '이력서나 자기소개서를 입력하면 공백 포함·제외 글자 수를 바로 확인할 수 있습니다.',
     links: [],
   },
 ];
