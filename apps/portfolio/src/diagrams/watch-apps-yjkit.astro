@@ -1,8 +1,8 @@
 <svg
-  viewBox="0 0 720 220"
+  viewBox="0 0 720 316"
   xmlns="http://www.w3.org/2000/svg"
   role="img"
-  aria-label="YJKit 패키지와 두 앱의 의존 관계"
+  aria-label="YJKit 패키지와 세 앱의 의존 관계"
 >
   <defs>
     <marker
@@ -19,48 +19,62 @@
   </defs>
 
   <!-- Apps -->
-  <rect x="14" y="14" width="330" height="80" rx="8" class="dg-box-soft"></rect>
-  <text x="179" y="30" class="dg-label">Ralli (테니스)</text>
-  <rect x="28" y="42" width="145" height="38" rx="6" class="dg-box"></rect>
-  <text x="100" y="56" class="dg-text">Watch App</text>
-  <text x="100" y="70" class="dg-label">메인 입력 · 점수 · 워크아웃</text>
-  <rect x="185" y="42" width="145" height="38" rx="6" class="dg-box"></rect>
-  <text x="257" y="56" class="dg-text">iOS App</text>
-  <text x="257" y="70" class="dg-label">기록 · Live Activity</text>
-
-  <rect x="376" y="14" width="330" height="80" rx="8" class="dg-box-soft"
+  <rect x="14" y="14" width="220" height="126" rx="8" class="dg-box-soft"
   ></rect>
-  <text x="541" y="30" class="dg-label">GolfCounter (골프)</text>
-  <rect x="390" y="42" width="145" height="38" rx="6" class="dg-box"></rect>
-  <text x="462" y="56" class="dg-text">Watch App</text>
-  <text x="462" y="70" class="dg-label">메인 입력 · 타수 · 퍼팅</text>
-  <rect x="547" y="42" width="145" height="38" rx="6" class="dg-box"></rect>
-  <text x="619" y="56" class="dg-text">iOS App</text>
-  <text x="619" y="70" class="dg-label">기록 · 통계 전용</text>
-
-  <!-- arrows down to kit -->
-  <path d="M179,96 L179,126" class="dg-line"></path>
-  <path d="M541,96 L541,126" class="dg-line"></path>
-  <text x="360" y="112" class="dg-label"
+  <text x="124" y="30" class="dg-label">Ralli (테니스)</text>
+  <rect x="28" y="42" width="192" height="38" rx="6" class="dg-box"></rect>
+  <text x="124" y="56" class="dg-text">Watch App</text>
+  <text x="124" y="70" class="dg-label">메인 입력 · 점수 · 워크아웃</text>
+  <rect x="28" y="88" width="192" height="38" rx="6" class="dg-box"></rect>
+  <text x="124" y="102" class="dg-text">iOS App</text>
+  <text x="124" y="116" class="dg-label">기록 · Live Activity</text>
+  <path d="M124,142 L124,172" class="dg-line"></path>
+  <rect x="250" y="14" width="220" height="126" rx="8" class="dg-box-soft"
+  ></rect>
+  <text x="360" y="30" class="dg-label">GolfCounter (골프)</text>
+  <rect x="264" y="42" width="192" height="38" rx="6" class="dg-box"></rect>
+  <text x="360" y="56" class="dg-text">Watch App</text>
+  <text x="360" y="70" class="dg-label">메인 입력 · 타수 · 퍼팅</text>
+  <rect x="264" y="88" width="192" height="38" rx="6" class="dg-box"></rect>
+  <text x="360" y="102" class="dg-text">iOS App</text>
+  <text x="360" y="116" class="dg-label">기록 · 통계 전용</text>
+  <path d="M360,142 L360,172" class="dg-line"></path>
+  <rect x="486" y="14" width="220" height="126" rx="8" class="dg-box-soft"
+  ></rect>
+  <text x="596" y="30" class="dg-label">HaruchiFit (운동 기록)</text>
+  <rect x="500" y="42" width="192" height="38" rx="6" class="dg-box"></rect>
+  <text x="596" y="56" class="dg-text">Watch App</text>
+  <text x="596" y="70" class="dg-label">근력·유산소 구간 기록</text>
+  <rect x="500" y="88" width="192" height="38" rx="6" class="dg-box"></rect>
+  <text x="596" y="102" class="dg-text">iOS App</text>
+  <text x="596" y="116" class="dg-label">운동 기록 격자</text>
+  <path d="M596,142 L596,172" class="dg-line"></path>
+  <text x="242" y="158" class="dg-label"
     >종목 규칙·메시지·저장 정책은 앱이 소유</text
   >
 
   <!-- Kit -->
-  <rect x="14" y="130" width="692" height="76" rx="8" class="dg-box-soft"
+  <rect x="14" y="176" width="692" height="126" rx="8" class="dg-box-soft"
   ></rect>
-  <text x="360" y="146" class="dg-label"
+  <text x="360" y="192" class="dg-label"
     >Packages/YJKit — 로컬 Swift Package. 코어는 도메인을 모른다</text
   >
-  <rect x="28" y="158" width="160" height="36" rx="6" class="dg-box"></rect>
-  <text x="108" y="171" class="dg-text">WorkoutCore</text>
-  <text x="108" y="185" class="dg-label">HealthKit 세션 · 경과시간</text>
-  <rect x="200" y="158" width="160" height="36" rx="6" class="dg-box"></rect>
-  <text x="280" y="171" class="dg-text">WorkoutUI</text>
-  <text x="280" y="185" class="dg-label">워치 공통 화면</text>
-  <rect x="372" y="158" width="160" height="36" rx="6" class="dg-box"></rect>
-  <text x="452" y="171" class="dg-text">ConnectivityCore</text>
-  <text x="452" y="185" class="dg-label">WatchConnectivity 앵커</text>
-  <rect x="544" y="158" width="148" height="36" rx="6" class="dg-box"></rect>
-  <text x="618" y="171" class="dg-text">PersistenceCore</text>
-  <text x="618" y="185" class="dg-label">SwiftData · CloudKit</text>
+  <rect x="28" y="204" width="216" height="38" rx="6" class="dg-box"></rect>
+  <text x="136" y="218" class="dg-text">WorkoutCore</text>
+  <text x="136" y="232" class="dg-label">HealthKit 세션 · 경과시간</text>
+  <rect x="252" y="204" width="216" height="38" rx="6" class="dg-box"></rect>
+  <text x="360" y="218" class="dg-text">WorkoutUI</text>
+  <text x="360" y="232" class="dg-label">공통 운동 화면</text>
+  <rect x="476" y="204" width="216" height="38" rx="6" class="dg-box"></rect>
+  <text x="584" y="218" class="dg-text">ConnectivityCore</text>
+  <text x="584" y="232" class="dg-label">WatchConnectivity 앵커</text>
+  <rect x="28" y="250" width="216" height="38" rx="6" class="dg-box"></rect>
+  <text x="136" y="264" class="dg-text">PersistenceCore</text>
+  <text x="136" y="278" class="dg-label">SwiftData · CloudKit</text>
+  <rect x="252" y="250" width="216" height="38" rx="6" class="dg-box"></rect>
+  <text x="360" y="264" class="dg-text">WorkoutShareUI</text>
+  <text x="360" y="278" class="dg-label">운동 결과 공유</text>
+  <rect x="476" y="250" width="216" height="38" rx="6" class="dg-box"></rect>
+  <text x="584" y="264" class="dg-text">MonitoringCore</text>
+  <text x="584" y="278" class="dg-label">Crashlytics 오류 수집</text>
 </svg>

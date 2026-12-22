@@ -5,7 +5,7 @@ import WatchAppsYjkit from '../../diagrams/watch-apps-yjkit.astro';
 <section class="page" id="watch-apps">
   <div class="chapter-head">
     <div class="chapter-no">03 · 개인 프로젝트</div>
-    <div class="chapter-title">Ralli · GolfCounter · HaruchiFit</div>
+    <h2 class="chapter-title">Ralli · GolfCounter · HaruchiFit</h2>
     <div class="chapter-summary">
       Ralli와 GolfCounter를 전면 개편하며 운동 측정과 동기화 로직을 YJKit으로
       분리했다. 공통 패키지를 재사용해 운동 기록 앱 HaruchiFit을 출시했다.
@@ -98,7 +98,7 @@ import WatchAppsYjkit from '../../diagrams/watch-apps-yjkit.astro';
   <div class="figure">
     <WatchAppsYjkit />
     <div class="figure-caption">
-      YJKit 네 프로덕트와 두 앱의 의존. 경과시간은 워치가 단일 소스다.
+      YJKit 여섯 프로덕트와 세 앱의 의존. 경과시간은 워치가 단일 소스다.
     </div>
   </div>
   <ul class="space-y-1">
@@ -113,15 +113,9 @@ import WatchAppsYjkit from '../../diagrams/watch-apps-yjkit.astro';
       간 동기화된다.
     </li>
     <li class="bullet">
-      <b>CI.</b> GitHub Actions에서 바뀐 경로에 해당하는 앱만 린트·빌드·테스트하고,
-      YJKit이 바뀌면 모든 앱을 검사한다.
+      <b>CI.</b> GitHub Actions에서 바뀐 경로에 해당하는 앱만 빌드·테스트하고, YJKit이
+      바뀌면 모든 앱을 검사한다.
     </li>
-    {
-      /* <li class="bullet">
-      <b>CI.</b> PR마다 변경된 앱만 빌드·테스트한다. YJKit이 바뀌면 전 앱을
-      돌린다. job 분리로 전체 21분 → 6.4분, 문서만 바뀐 커밋은 6초.
-    </li> */
-    }
   </ul>
 
   <h3 class="section-h">결과</h3>

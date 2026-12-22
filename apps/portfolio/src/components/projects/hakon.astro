@@ -5,14 +5,14 @@ import HakonPipeline from '../../diagrams/hakon-pipeline.astro';
 <section class="page" id="hakon">
   <div class="chapter-head">
     <div class="chapter-no">01 · 회사 프로젝트</div>
-    <div class="chapter-title">학원관리 시스템 웹</div>
+    <h2 class="chapter-title">학원관리 시스템 웹</h2>
     <div class="chapter-summary">
       36개 학원·약 7,000명이 사용하던 PHP 레거시를 Next.js로 옮기고 배포
       방식까지 전환
     </div>
     <dl class="meta-table">
       <dt>기간</dt>
-      <dd>2025.09 – 현재 (Next.js 전환) · 2025.05 – 2026.05 (배포 자동화)</dd>
+      <dd>2025.09 – 현재 (Next.js 전환) · 2025.05 – 2026.05 (업무 자동화)</dd>
       <dt>역할</dt>
       <dd>프론트엔드 개발(2인), QR 출결 주도 · 배포 방식 전환</dd>
       <dt>인원</dt>
@@ -134,12 +134,15 @@ import HakonPipeline from '../../diagrams/hakon-pipeline.astro';
   <div class="figure">
     <HakonPipeline />
     <div class="figure-caption">
-      배포 파이프라인 전후. After는 처음 전환한 구조(GitHub Actions·GHCR)이며,
-      이후 GitLab CI와 자체 서버 러너로 옮겼다.
+      배포 파이프라인 전후. 처음에는 GitHub Actions로 전환했고, 2026년 12월에
+      GitLab CI로 옮겼다. 이미지는 그대로 GHCR에 올린다.
     </div>
   </div>
 
   <h3 class="section-h">결과</h3>
+  <p class="text-xs text-muted mb-1.5">
+    GitHub Actions로 처음 전환했을 때의 결과
+  </p>
   <div class="flex flex-wrap gap-2 mb-2">
     <span class="kpi"
       ><span class="text-xs text-muted">Docker 이미지</span><span
