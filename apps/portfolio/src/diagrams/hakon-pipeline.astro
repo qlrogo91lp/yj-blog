@@ -2,7 +2,7 @@
   viewBox="0 0 720 210"
   xmlns="http://www.w3.org/2000/svg"
   role="img"
-  aria-label="배포 파이프라인 전후 비교"
+  aria-label="배포 파이프라인 전후 비교. 전환 후는 GitHub Actions·GHCR을 쓴 처음 전환한 구조"
 >
   <defs>
     <marker
@@ -19,7 +19,7 @@
   </defs>
 
   <!-- Before -->
-  <text x="14" y="22" class="dg-label" text-anchor="start"
+  <text x="14" y="22" class="dg-label" style="text-anchor: start"
     >Before — 서버가 직접 빌드</text
   >
   <rect x="14" y="34" width="120" height="40" rx="6" class="dg-box-soft"></rect>
@@ -34,8 +34,8 @@
   <text x="316" y="88" class="dg-label">빌드 중 CPU·메모리 점유, 약 10분</text>
 
   <!-- After -->
-  <text x="14" y="122" class="dg-label" text-anchor="start"
-    >After — 이미지 배포</text
+  <text x="14" y="122" class="dg-label" style="text-anchor: start"
+    >After — 처음 전환한 구조 (GitHub Actions·GHCR)</text
   >
   <rect x="14" y="134" width="120" height="40" rx="6" class="dg-box"></rect>
   <text x="74" y="154" class="dg-text">git push</text>
