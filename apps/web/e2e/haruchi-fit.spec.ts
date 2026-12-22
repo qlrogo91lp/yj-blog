@@ -158,16 +158,98 @@ for (const width of [390, 320]) {
   });
 }
 
-test.describe('낮은 화면', () => {
-  test.use({ viewport: { width: 844, height: 390 } });
-
-  test('워치 구간을 고정하지 않는다', async ({ page }) => {
-    await page.goto(PATH);
-    await expect(page.getByTestId('watch-pin')).toHaveAttribute(
-      'data-static',
-      'true'
+/** 워치 구간의 글·워치·막대가 메뉴 줄 아래부터 화면 끝 사이에 다 들어오는지 본다. */
+function isWatchStageUncut(page: Page) {
+  return page.getByTestId('watch-pin').evaluate((el) => {
+    const header = document.querySelector('header')?.getBoundingClientRect();
+    const boxes = [
+      el.querySelector('h2'),
+      el.querySelector('[role="img"]'),
+      el.querySelector('[data-testid="cardio-fill"]')?.parentElement,
+    ].map((node) => node?.getBoundingClientRect());
+    const text = el.querySelector('h2 + p')?.getBoundingClientRect();
+    const [heading, watch, bar] = boxes;
+    if (!header || !heading || !text || !watch || !bar) return false;
+    return (
+      heading.top >= header.bottom &&
+      text.bottom <= watch.top &&
+      watch.bottom <= bar.top &&
+      bar.bottom <= window.innerHeight
     );
   });
+}
+
+const pinHeight = (page: Page) =>
+  page.getByTestId('watch-pin').evaluate((el) => el.offsetHeight);
+
+test.describe('세로로 든 작은 폰', () => {
+  test.use({ viewport: { width: 375, height: 667 } });
+
+  test('주소창이 접히고 펴져도 고정이 풀리지 않고 잘리지 않는다', async ({
+    page,
+  }) => {
+    await page.goto(PATH);
+    const pin = page.getByTestId('watch-pin');
+
+    for (const height of [667, 553, 667, 553]) {
+      await page.setViewportSize({ width: 375, height });
+      await scrollWatchTo(page, 0.5);
+
+      await expect(pin).toHaveAttribute('data-static', 'false');
+      // 화면 높이만큼만 달라지고, 움직임의 길이(1170px)는 그대로다
+      await expect
+        .poll(async () => (await pinHeight(page)) - height)
+        .toBe(1170);
+      await expect.poll(() => isWatchStageUncut(page)).toBe(true);
+    }
+  });
+});
+
+test.describe('가로로 든 폰', () => {
+  test.use({ viewport: { width: 667, height: 331 } });
+
+  test('고정하지 않고 멈춘 그림으로 보인다', async ({ page }) => {
+    await page.goto(PATH);
+    const pin = page.getByTestId('watch-pin');
+
+    await expect(pin).toHaveAttribute('data-static', 'true');
+    await expect(pin.locator('> div')).toHaveCSS('position', 'static');
+    await expect.poll(() => pageShift(page)).toBeCloseTo(-1, 2);
+  });
+
+  test.describe('스크립트가 뜨기 전', () => {
+    test.use({ javaScriptEnabled: false });
+
+    test('처음부터 고정하지 않는다', async ({ page }) => {
+      await page.goto(PATH);
+      const stage = page.getByTestId('watch-pin').locator('> div');
+      const [stageBox, pinBox] = [
+        await stage.boundingBox(),
+        await page.getByTestId('watch-pin').boundingBox(),
+      ];
+      expect(stageBox?.height).toBeGreaterThan(331);
+      expect(pinBox?.height).toBe(stageBox?.height);
+    });
+  });
+});
+
+test('마무리 링크는 마우스와 키보드에 반응한다', async ({ page }) => {
+  await page.goto(PATH);
+  const link = page.getByRole('link', { name: 'Support' });
+
+  await expect(link).toHaveCSS('color', 'rgb(174, 172, 160)');
+  await link.hover();
+  await expect(link).toHaveCSS('color', 'rgb(245, 243, 236)');
+
+  await page.mouse.move(0, 0);
+  await expect(link).toHaveCSS('color', 'rgb(174, 172, 160)');
+  await page.getByRole('link', { name: 'Privacy Policy' }).focus();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: 'Privacy Policy' })).toHaveCSS(
+    'color',
+    'rgb(245, 243, 236)'
+  );
 });
 
 test.describe('움직임 줄이기', () => {
