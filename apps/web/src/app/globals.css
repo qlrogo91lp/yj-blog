@@ -11,6 +11,18 @@
   --color-golf-fg: #f1f5f1;
   --color-golf-green: #34c759;
   --color-golf-orange: #ff9f0a;
+  --color-haruchi-bg: #1c1c18;
+  --color-haruchi-raised: #26261f;
+  --color-haruchi-fg: #f5f3ec;
+  --color-haruchi-muted: #aeaca0;
+  --color-haruchi-empty: #2b2c20;
+  --color-haruchi-shade-1: #634209;
+  --color-haruchi-shade-2: #9d5c00;
+  --color-haruchi-shade-3: #d67400;
+  --color-haruchi-shade-4: #ff8e00;
+  --color-haruchi-orange: #ff9500;
+  --color-haruchi-on-orange: #1c1200;
+  --color-haruchi-cardio: #8cb4e8;
 }
 
 @custom-variant dark (&:is(.dark *));
@@ -168,3 +180,4 @@
 @import '../styles/prose.css';
 @import '../styles/highlight.css';
 @import '../styles/ralli.css';
+@import '../styles/haruchi-fit.css';

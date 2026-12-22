@@ -1,0 +1,70 @@
+/* 첫 화면의 칸. 스크립트 없이 움직이고, "움직임 줄이기"에서는 다 찬 그림으로 멈춘다. */
+@media (prefers-reduced-motion: no-preference) {
+  .haruchi-cell {
+    animation: haruchi-cell-in 0.5s both;
+  }
+
+  .haruchi-cell-today {
+    animation: haruchi-cell-today 6.5s 2.2s infinite both;
+  }
+}
+
+@keyframes haruchi-cell-in {
+  from {
+    background: var(--color-haruchi-empty);
+    transform: scale(0.6);
+  }
+  60% {
+    transform: scale(1.08);
+  }
+}
+
+@keyframes haruchi-cell-today {
+  0%,
+  8% {
+    background: var(--color-haruchi-empty);
+    transform: scale(1);
+  }
+  14% {
+    background: var(--color-haruchi-shade-1);
+    transform: scale(1.14);
+  }
+  20% {
+    background: var(--color-haruchi-shade-1);
+    transform: scale(1);
+  }
+  30% {
+    background: var(--color-haruchi-shade-2);
+  }
+  40% {
+    background: var(--color-haruchi-shade-3);
+  }
+  50% {
+    background: var(--color-haruchi-shade-4);
+    transform: scale(1);
+  }
+  55% {
+    transform: scale(1.14);
+  }
+  61%,
+  95% {
+    background: var(--color-haruchi-shade-4);
+    transform: scale(1);
+  }
+  100% {
+    background: var(--color-haruchi-empty);
+  }
+}
+
+/*
+ * 이 페이지의 바탕은 사이트 설정과 상관없이 늘 어둡다. 사이트 공통인 저작권 줄과,
+ * 반투명한 메뉴 줄 뒤로 비치는 body 색을 이 페이지에서만 맞춘다.
+ */
+body:has(#haruchi-fit) {
+  background: var(--color-haruchi-bg);
+}
+
+main:has(#haruchi-fit) + footer {
+  --muted-foreground: var(--color-haruchi-muted);
+  --border: transparent;
+}
