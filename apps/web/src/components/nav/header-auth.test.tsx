@@ -46,7 +46,7 @@ describe('HeaderAuthButtons', () => {
     render(<HeaderAuthButtons />);
     expect(screen.getByTestId('user-button')).toBeInTheDocument();
     expect(
-      screen.queryByRole('button', { name: '로그인' })
+      screen.queryByRole('button', { name: 'Sign in' })
     ).not.toBeInTheDocument();
   });
 });
