@@ -1,4 +1,5 @@
 import { Globe, LucideIcon, Smartphone, Watch } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import type { AppPlatform } from '../_utils/apps-data';
 
 const platformMeta: Record<AppPlatform, { label: string; Icon: LucideIcon }> = {
@@ -9,19 +10,22 @@ const platformMeta: Record<AppPlatform, { label: string; Icon: LucideIcon }> = {
 
 type Props = {
   platforms: AppPlatform[];
+  className?: string;
 };
 
-export function AppPlatformChips({ platforms }: Props) {
+export function AppPlatformChips({ platforms, className }: Props) {
   return (
-    <ul className="flex flex-wrap gap-1.5">
+    <ul
+      className={cn(
+        'flex flex-wrap gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground',
+        className
+      )}
+    >
       {platforms.map((platform) => {
         const { label, Icon } = platformMeta[platform];
         return (
-          <li
-            key={platform}
-            className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground"
-          >
-            <Icon size={12} />
+          <li key={platform} className="inline-flex items-center gap-1">
+            <Icon size={12} aria-hidden="true" />
             {label}
           </li>
         );
