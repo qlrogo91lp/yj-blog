@@ -1,37 +1,59 @@
-import type { Metadata } from 'next';
-import Link from 'next/link';
-import { ArticleContainer } from '@/components/layout/article-container';
-import { SITE_NAME } from '@/lib/constants';
-import { haruchiFitMeta } from './_utils/haruchi-fit-content';
+import { AppFinalCta } from '../_components/app-final-cta';
+import { AppJsonLd } from '../_components/app-json-ld';
+import { buildAppMetadata } from '../_utils/app-metadata';
+import { GridArea } from './_areas/grid.area';
+import { HealthArea } from './_areas/health.area';
+import { HeroArea } from './_areas/hero.area';
+import { RecordsArea } from './_areas/records.area';
+import { WatchArea } from './_areas/watch.area';
+import {
+  haruchiFitFinalCta,
+  haruchiFitMeta,
+  haruchiFitOgImage,
+} from './_utils/haruchi-fit-content';
+import { downloadButtonClassName } from './_utils/haruchi-fit-styles';
 
-export const metadata: Metadata = {
-  title: `${haruchiFitMeta.name} | ${SITE_NAME}`,
-  description: haruchiFitMeta.tagline,
-};
+export const metadata = buildAppMetadata({
+  slug: haruchiFitMeta.slug,
+  title: haruchiFitMeta.title,
+  description: haruchiFitMeta.description,
+  ogImage: haruchiFitOgImage,
+});
 
 export default function HaruchiFitPage() {
   return (
-    <ArticleContainer className="py-12">
-      <article className="prose max-w-none">
-        <h1>{haruchiFitMeta.name}</h1>
-        <p>{haruchiFitMeta.tagline}</p>
-        <p>{haruchiFitMeta.platforms}</p>
-        <p>
-          <a href={haruchiFitMeta.appStoreUrl}>Download on the App Store</a>
-        </p>
+    // id는 body 최소 폭(layout.tsx)과 저작권 줄 색(haruchi-fit.css)이 쓴다
+    <div
+      id="haruchi-fit"
+      lang="en"
+      className="dark relative overflow-x-clip bg-haruchi-bg leading-normal text-haruchi-fg antialiased"
+    >
+      <AppJsonLd
+        slug={haruchiFitMeta.slug}
+        name={haruchiFitMeta.name}
+        description={haruchiFitMeta.description}
+        category={haruchiFitMeta.category}
+        subCategory={haruchiFitMeta.subCategory}
+        operatingSystem={haruchiFitMeta.operatingSystem}
+        downloadUrl={haruchiFitMeta.appStoreUrl}
+        iconSrc={haruchiFitMeta.iconSrc}
+      />
 
-        <h2>Support</h2>
-        <p>
-          Questions, bug reports, or feedback:{' '}
-          <a href={`mailto:${haruchiFitMeta.supportEmail}`}>
-            {haruchiFitMeta.supportEmail}
-          </a>
-        </p>
-
-        <p>
-          <Link href="/apps/haruchi-fit/privacy">Privacy Policy →</Link>
-        </p>
-      </article>
-    </ArticleContainer>
+      <HeroArea />
+      <GridArea />
+      <WatchArea />
+      <HealthArea />
+      <RecordsArea />
+      <AppFinalCta
+        heading={haruchiFitFinalCta.heading}
+        body={haruchiFitFinalCta.body}
+        appStoreUrl={haruchiFitMeta.appStoreUrl}
+        privacyHref={haruchiFitMeta.privacyHref}
+        supportEmail={haruchiFitMeta.supportEmail}
+        mutedClassName="text-haruchi-muted"
+        linkClassName="hover:text-haruchi-fg focus-visible:text-haruchi-fg"
+        buttonClassName={downloadButtonClassName}
+      />
+    </div>
   );
 }

@@ -24,17 +24,17 @@ vi.mock('next/navigation', () => ({
 }));
 
 describe('NavLinks', () => {
-  it('Home·블로그·시리즈·Tags·Apps 링크를 렌더하고 플레이그라운드는 없다', () => {
+  it('Home·Blog·Series·Tags·Apps 링크를 렌더하고 플레이그라운드는 없다', () => {
     render(<NavLinks />);
     expect(screen.getByRole('link', { name: 'Home' })).toHaveAttribute(
       'href',
       '/'
     );
-    expect(screen.getByRole('link', { name: '블로그' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Blog' })).toHaveAttribute(
       'href',
       '/posts'
     );
-    expect(screen.getByRole('link', { name: '시리즈' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Series' })).toHaveAttribute(
       'href',
       '/series'
     );
@@ -53,7 +53,7 @@ describe('NavLinks', () => {
 
   it('현재 경로(/posts) 링크가 활성 스타일과 슬라이딩 인디케이터를 가진다', () => {
     render(<NavLinks />);
-    const activeLink = screen.getByRole('link', { name: '블로그' });
+    const activeLink = screen.getByRole('link', { name: 'Blog' });
     expect(activeLink).toHaveClass('text-foreground');
     // 활성 링크 내부에 인디케이터(bg-white/15)가 존재
     expect(activeLink.querySelector('.bg-white\\/15')).toBeInTheDocument();
@@ -75,7 +75,7 @@ describe('NavLinks', () => {
 
   it('plain variant는 인디케이터 없이 텍스트 스타일만 사용한다', () => {
     render(<NavLinks variant="plain" />);
-    const activeLink = screen.getByRole('link', { name: '블로그' });
+    const activeLink = screen.getByRole('link', { name: 'Blog' });
     expect(activeLink).toHaveClass('font-bold');
     expect(activeLink.querySelector('.bg-white\\/15')).not.toBeInTheDocument();
   });

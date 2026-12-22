@@ -16,7 +16,7 @@ export default function AppsPage() {
       <p className="mt-2 text-muted-foreground">
         개발한 웹앱과 앱스토어 앱을 소개합니다.
       </p>
-      <div className="mt-8 grid gap-4 sm:grid-cols-2">
+      <div className="mt-7.5 grid gap-4 md:grid-cols-2 lg:gap-5">
         {apps.map((app) => (
           <AppListItem key={app.slug} app={app} />
         ))}
