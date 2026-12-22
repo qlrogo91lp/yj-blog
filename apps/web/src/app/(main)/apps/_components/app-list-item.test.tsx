@@ -30,6 +30,16 @@ const mockApp: App = {
   name: 'Ralli',
   description: '테니스 경기 중 점수 카운터 앱',
   iconSrc: '/ralli/icon1.png',
+  cover: {
+    kind: 'watch',
+    className: 'bg-black',
+    watch: {
+      src: '/ralli/watch.webp',
+      alt: 'Ralli 워치 화면',
+      width: 844,
+      height: 1028,
+    },
+  },
   platforms: ['ios', 'watch'],
   tags: ['테니스'],
   longDescription: '긴 설명',
@@ -52,9 +62,31 @@ describe('AppListItem', () => {
 
   it('앱 아이콘을 alt와 함께 렌더한다', () => {
     render(<AppListItem app={mockApp} />);
-    const icon = screen.getByRole('img');
-    expect(icon).toHaveAttribute('src', '/ralli/icon1.png');
-    expect(icon).toHaveAttribute('alt', 'Ralli 앱 아이콘');
+    expect(screen.getByAltText('Ralli 앱 아이콘')).toHaveAttribute(
+      'src',
+      '/ralli/icon1.png'
+    );
+  });
+
+  it('카드 위쪽에 앱 화면을 렌더한다', () => {
+    render(<AppListItem app={mockApp} />);
+    expect(screen.getByAltText('Ralli 워치 화면')).toHaveAttribute(
+      'src',
+      '/ralli/watch.webp'
+    );
+  });
+
+  it('글자 수 세기 카드의 숫자는 보이는 글을 센 값이다', () => {
+    render(
+      <AppListItem app={{ ...mockApp, cover: { kind: 'character-counter' } }} />
+    );
+    const preview = screen.getByRole('img', { name: '글자 수 세기 화면' });
+    const text = preview.querySelector('p')?.textContent ?? '';
+    expect(text.length).toBeGreaterThan(0);
+    expect(preview).toHaveTextContent(`공백 포함${text.length}자`);
+    expect(preview).toHaveTextContent(
+      `공백 제외${text.replaceAll(' ', '').length}자`
+    );
   });
 
   it('플랫폼 칩을 모두 렌더한다', () => {

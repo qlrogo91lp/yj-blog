@@ -44,7 +44,7 @@ export function HeaderAuthButtons() {
       <SignedOut>
         <SignInButton mode="modal">
           <Button variant="ghost" size="sm">
-            로그인
+            Sign in
           </Button>
         </SignInButton>
       </SignedOut>
