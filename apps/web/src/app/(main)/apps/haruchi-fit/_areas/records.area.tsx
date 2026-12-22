@@ -31,9 +31,9 @@ export function RecordsArea() {
             key={image.src}
             image={image}
             sizes="(min-width: 1024px) 300px, 236px"
+            screenClassName="bg-haruchi-bg"
             className={cn(
               'w-59 snap-center lg:w-72 xl:w-75',
-              // 가운데 폰은 조금 내려 기록 상세 맨 아래의 Delete 버튼이 잘리게 한다
               index === 1 && 'mt-13 lg:mt-20 xl:mt-17'
             )}
           />
