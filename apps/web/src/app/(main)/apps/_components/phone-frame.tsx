@@ -7,10 +7,17 @@ type Props = {
   /** 폭은 여기서 정한다. 높이는 비율로 따라온다. */
   className?: string;
   sizes: string;
+  /** 화면보다 짧은 이미지를 쓸 때 아래에 이어질 바탕색 */
+  screenClassName?: string;
 };
 
 /** 기기 틀 없이 찍은 iPhone 화면을 틀에 넣는다. */
-export function PhoneFrame({ image, className, sizes }: Props) {
+export function PhoneFrame({
+  image,
+  className,
+  sizes,
+  screenClassName,
+}: Props) {
   return (
     <div
       className={cn(
@@ -18,13 +25,19 @@ export function PhoneFrame({ image, className, sizes }: Props) {
         className
       )}
     >
-      <div className="absolute inset-x-[3.2%] inset-y-[1.53%] overflow-hidden rounded-[14.4%/6.65%]">
+      <div
+        className={cn(
+          'absolute inset-x-[3.2%] inset-y-[1.53%] overflow-hidden rounded-[14.4%/6.65%]',
+          screenClassName
+        )}
+      >
         <Image
           src={image.src}
           alt={image.alt}
-          fill
+          width={image.width}
+          height={image.height}
           sizes={sizes}
-          className="object-cover object-top"
+          className="h-auto w-full"
         />
       </div>
     </div>

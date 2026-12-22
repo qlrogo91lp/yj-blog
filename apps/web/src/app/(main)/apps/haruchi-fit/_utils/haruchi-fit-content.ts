@@ -41,11 +41,12 @@ export const haruchiFitScreens = {
     width: 804,
     height: 1748,
   },
+  // 맨 아래 Delete 버튼이 보이지 않게 메모까지만 남기고 자른 이미지다
   detail: {
-    src: '/haruchi-fit/iphone-record-detail-en.webp',
+    src: '/haruchi-fit/iphone-record-detail-tags-note-en.webp',
     alt: 'Workout detail on iPhone: 54 min lift, 18 min cardio, Chest and Arms tags, and a note',
     width: 804,
-    height: 1748,
+    height: 1260,
   },
   stats: {
     src: '/haruchi-fit/iphone-year-stats-en.webp',

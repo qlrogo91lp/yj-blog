@@ -51,6 +51,7 @@ export default function HaruchiFitPage() {
         privacyHref={haruchiFitMeta.privacyHref}
         supportEmail={haruchiFitMeta.supportEmail}
         mutedClassName="text-haruchi-muted"
+        linkClassName="hover:text-haruchi-fg focus-visible:text-haruchi-fg"
         buttonClassName={downloadButtonClassName}
       />
     </div>
