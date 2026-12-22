@@ -10,6 +10,8 @@ type Props = {
   supportEmail: string;
   className?: string;
   mutedClassName?: string;
+  /** 마우스를 올리거나 키보드로 옮겨 갔을 때의 링크 색 */
+  linkClassName?: string;
   buttonClassName?: string;
 };
 
@@ -22,10 +24,13 @@ export function AppFinalCta({
   supportEmail,
   className,
   mutedClassName,
+  linkClassName,
   buttonClassName,
 }: Props) {
-  const linkClassName =
-    'underline-offset-4 transition-colors hover:text-current hover:underline';
+  const linkClassNames = cn(
+    'rounded-sm underline-offset-4 transition-colors hover:underline focus-visible:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-current',
+    linkClassName
+  );
 
   return (
     <section className={className}>
@@ -47,10 +52,10 @@ export function AppFinalCta({
               mutedClassName
             )}
           >
-            <Link href={privacyHref} className={linkClassName}>
+            <Link href={privacyHref} className={linkClassNames}>
               Privacy Policy
             </Link>
-            <a href={`mailto:${supportEmail}`} className={linkClassName}>
+            <a href={`mailto:${supportEmail}`} className={linkClassNames}>
               Support
             </a>
           </div>
