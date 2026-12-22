@@ -62,7 +62,7 @@
 
   /* 장 헤더 */
   .chapter-head {
-    @apply pb-3 mb-4 border-b-2 border-accent;
+    @apply pb-3 mb-4 border-b-2 border-accent break-inside-avoid break-after-avoid;
   }
   .chapter-no {
     @apply text-xs font-extrabold tracking-[0.12em] text-accent uppercase;

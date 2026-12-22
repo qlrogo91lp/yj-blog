@@ -2,26 +2,27 @@
 import HakonPipeline from '../../diagrams/hakon-pipeline.astro';
 ---
 
-<section class="page">
+<section class="page" id="hakon">
   <div class="chapter-head">
     <div class="chapter-no">01 · 회사 프로젝트</div>
-    <div class="chapter-title">학원관리 시스템 웹</div>
+    <h2 class="chapter-title">학원관리 시스템 웹</h2>
     <div class="chapter-summary">
-      학원 36곳·학생 약 7,000명을 관리하던 PHP 레거시를 Next.js로 다시 만들고
-      배포 파이프라인까지 재설계
+      36개 학원·학생 약 7,000명 규모였던 PHP 레거시를 Next.js로 옮기고 배포
+      방식까지 전환
     </div>
     <dl class="meta-table">
       <dt>기간</dt>
-      <dd>2025.09 – 현재 (재구축) · 2025.05 – 2026.05 (배포 자동화)</dd>
+      <dd>2025.09 – 현재 (Next.js 전환) · 2025.05 – 2026.05 (업무 자동화)</dd>
       <dt>역할</dt>
-      <dd>프론트엔드 개발(2인), QR 출결·배포 파이프라인 주도</dd>
+      <dd>프론트엔드 개발(2인), QR 출결 주도 · 배포 방식 전환</dd>
       <dt>인원</dt>
       <dd>프론트엔드 2 · 백엔드 협업</dd>
       <dt>스택</dt>
       <dd>
         <span class="stack"
           >Next.js · TypeScript · TailwindCSS · TanStack Query · Zustand ·
-          Socket.io · Vitest · Storybook · Docker · GitHub Actions · GHCR</span
+          Socket.io · Vitest · Storybook · Docker · GitHub Actions · GitLab CI ·
+          GHCR</span
         >
       </dd>
     </dl>
@@ -30,9 +31,9 @@ import HakonPipeline from '../../diagrams/hakon-pipeline.astro';
   <h3 class="section-h">개요</h3>
   <p class="text-secondary">
     학원 운영자가 출결, 수납, 상담, 공지를 한곳에서 처리하는 관리 시스템이다.
-    원래는 PHP로 만들어진 레거시였고, 학원 36곳에서 학생 약 7,000명을 관리하고
-    있었다. 이 시스템을 동료와 둘이 Next.js·TypeScript 기반으로 새로 구축했고,
-    현재 4개 학원·학생 약 780명 규모로 정식 운영 중이다.
+    원래는 PHP로 만들어진 레거시였고, 36개 학원·학생 약 7,000명 규모였다. 이
+    시스템을 동료와 둘이 Next.js·TypeScript 기반으로 옮겼고, 현재 6개
+    학원·수강생 약 1,100명 규모로 정식 운영 중이다.
   </p>
   <div class="figure">
     <div class="strip">
@@ -51,11 +52,12 @@ import HakonPipeline from '../../diagrams/hakon-pipeline.astro';
   <h3 class="section-h">문제</h3>
   <ul class="space-y-1">
     <li class="bullet">
-      페이지 이동마다 화면이 깜박였고 뒤로가기 한번에 첫 메뉴로 돌아가곤 했다.
+      페이지를 이동할 때마다 화면이 깜박였고, 뒤로가기를 누르면 첫 메뉴로
+      돌아가는 일이 잦았다.
     </li>
     <li class="bullet">
-      출결 사이트는 또 다른 웹사이트로 되어 있었고 소켓으로 되어 있지 않아서
-      데이터 업데이트를 수동으로 진행했었다.
+      출결은 별도 웹사이트에서 처리했고, 소켓 통신을 쓰지 않아 데이터를 수동으로
+      갱신해야 했다.
     </li>
   </ul>
 
@@ -114,14 +116,14 @@ import HakonPipeline from '../../diagrams/hakon-pipeline.astro';
       즉시 반영한다. 새로고침 없이 실시간으로 출결한 학생 목록을 볼 수 있다.
     </li>
     <li class="bullet">
-      <b>사용자 경험 개선.</b> 메뉴 구성 전면 개편, 페이지 어디서든 QR 출결을 찍을
-      수 있고 단축키를 적극 활용하는 등 기존 시스템에서 불편했던 사항들을 개선하여
-      사용자 경험을 크게 개선하였다.
+      <b>사용자 경험 개선.</b> 메뉴 구성을 전면 개편하고, 어느 화면에서든 QR 출결을
+      찍을 수 있게 했다. 단축키도 적극 활용해 기존 시스템의 불편한 점을 개선했다.
     </li>
     <li class="bullet">
       <b>배포 파이프라인.</b> 서버 직접 빌드를 GitHub Actions에서 Docker 이미지를
       만들어 GHCR에 올리고 서버는 pull만 하는 구조로 바꿨다. 실행에 필요한 파일만
-      이미지에 넣어 크기를 줄였다.
+      이미지에 넣어 크기를 줄였다. 이후 PR이 늘어 GitHub Actions 사용량이 부족해지자
+      GitLab CI와 자체 서버 러너로 옮겼다.
     </li>
     <li class="bullet">
       <b>협업.</b> Storybook에 공통 컴포넌트 문서를, Vitest로 핵심 로직 테스트를 작성한다.
@@ -132,11 +134,15 @@ import HakonPipeline from '../../diagrams/hakon-pipeline.astro';
   <div class="figure">
     <HakonPipeline />
     <div class="figure-caption">
-      배포 파이프라인 전후. 서버가 빌드하지 않는 구조로 바꿨다.
+      배포 파이프라인 전후. 처음에는 GitHub Actions로 전환했고, 2026년 12월에
+      GitLab CI로 옮겼다. 이미지는 그대로 GHCR에 올린다.
     </div>
   </div>
 
   <h3 class="section-h">결과</h3>
+  <p class="text-xs text-muted mb-1.5">
+    GitHub Actions로 처음 전환했을 때의 결과
+  </p>
   <div class="flex flex-wrap gap-2 mb-2">
     <span class="kpi"
       ><span class="text-xs text-muted">Docker 이미지</span><span
@@ -156,8 +162,8 @@ import HakonPipeline from '../../diagrams/hakon-pipeline.astro';
   </div>
   <ul class="space-y-1">
     <li class="bullet">
-      4개 학원·학생 약 780명 규모로 정식 운영 중. 나머지 학원도 학원 단위로 순차
-      이관한다.
+      6개 학원·수강생 약 1,100명 규모로 정식 운영 중. 나머지 학원도 학원 단위로
+      순차 이관한다.
     </li>
     <li class="bullet">출결 모니터링은 새로고침 없이 실시간 반영.</li>
   </ul>
