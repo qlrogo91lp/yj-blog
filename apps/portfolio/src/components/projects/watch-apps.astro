@@ -98,14 +98,15 @@ import WatchAppsYjkit from '../../diagrams/watch-apps-yjkit.astro';
   <div class="figure">
     <WatchAppsYjkit />
     <div class="figure-caption">
-      YJKit 여섯 프로덕트와 세 앱의 의존. 경과시간은 워치가 단일 소스다.
+      YJKit 여섯 프로덕트와 세 앱의 의존. 앱마다 필요한 프로덕트만 골라 쓴다.
+      경과시간은 워치가 단일 소스다.
     </div>
   </div>
   <ul class="space-y-1">
     <li class="bullet">
       <b>동작 계약.</b> 경과시간은 워치가 단일 소스이고 폰은 앵커로 보간만 한다. pause는
-      폰→워치 명령이고 상태는 워치 앵커로만 갱신한다. 두 앱이 같은 규칙을 지켜야 숫자
-      의미가 갈리지 않는다.
+      폰→워치 명령이고 상태는 워치 앵커로만 갱신한다. Ralli의 워치 앱과 아이폰 앱이
+      같은 규칙을 지켜야 숫자 의미가 갈리지 않는다.
     </li>
     <li class="bullet">
       <b>Live Activity · Complication · CloudKit.</b> 진행 중인 경기를 잠금 화면과
