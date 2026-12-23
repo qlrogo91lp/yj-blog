@@ -11,7 +11,7 @@ vi.mock('next/image', () => ({
 
 /**
  * framer-motion은 reduced-motion 상태를 모듈에 한 번만 저장하므로 파일을 나눠
- * 첫 렌더부터 켠 상태로 시작한다. (`ralli/_areas/hero.area.reduced-motion.test.tsx` 참고)
+ * 첫 렌더부터 켠 상태로 시작한다.
  */
 beforeAll(() => {
   vi.spyOn(window, 'matchMedia').mockImplementation(

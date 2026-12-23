@@ -85,7 +85,7 @@ export const apps: App[] = [
       kind: 'watch',
       className: 'bg-[#101a08]',
       watch: {
-        src: '/ralli/watch-cover-en.webp',
+        src: '/ralli/watch-cover-score-en.webp',
         alt: 'Ralli 워치 화면',
         width: 844,
         height: 1028,

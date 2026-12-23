@@ -22,7 +22,7 @@ export const metadata = buildAppMetadata({
 
 export default function HaruchiFitPage() {
   return (
-    // id는 body 최소 폭(layout.tsx)과 저작권 줄 색(haruchi-fit.css)이 쓴다
+    // id는 저작권 줄과 메뉴 줄 뒤의 색(haruchi-fit.css)이 쓴다
     <div
       id="haruchi-fit"
       lang="en"

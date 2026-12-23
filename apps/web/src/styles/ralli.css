@@ -1,46 +1,69 @@
-.ralli-shot-mask {
-  -webkit-mask-image: radial-gradient(
-    ellipse 62% 74% at 50% 50%,
-    #000 42%,
-    transparent 84%
-  );
-  mask-image: radial-gradient(
-    ellipse 62% 74% at 50% 50%,
-    #000 42%,
-    transparent 84%
+/* HTML로 그린 앱 화면. 애플 기기에서는 앱과 같은 글꼴로 보인다. */
+.ralli-screen {
+  font-family: -apple-system, 'SF Pro Text', system-ui, sans-serif;
+}
+
+/* 첫 화면의 옅은 초록 빛과 테니스장 선. 선은 위아래가 옅어지고 첫 화면 안에서 끝난다. */
+.ralli-hero {
+  background: radial-gradient(
+    90% 34% at 50% 78%,
+    rgb(52 199 89 / 0.2),
+    transparent
   );
 }
 
-@keyframes ralli-marquee {
-  from {
-    transform: translateX(0);
-  }
-  to {
-    transform: translateX(-50%);
+@media (min-width: 64rem) {
+  .ralli-hero {
+    background: radial-gradient(
+      38% 60% at 73% 52%,
+      rgb(52 199 89 / 0.2),
+      transparent
+    );
   }
 }
 
-@keyframes ralli-bob {
-  0%,
+.ralli-court {
+  mask-image: linear-gradient(
+    transparent 26%,
+    #000 48%,
+    #000 80%,
+    transparent 97%
+  );
+}
+
+/* 누르는 자리. 62.5% 지점(0.75초)에 누른다. `tap-dot.tsx`의 `leadSeconds`와 맞춘 값이다. */
+.ralli-tap {
+  animation: ralli-tap 1.2s ease-in-out both;
+}
+
+@keyframes ralli-tap {
+  0% {
+    opacity: 0;
+    transform: translate(var(--tap-from-x), var(--tap-from-y)) scale(1.6);
+  }
+  37.5% {
+    opacity: 1;
+    transform: none;
+  }
+  62.5% {
+    opacity: 1;
+    transform: scale(0.87);
+  }
   100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-10px);
+    opacity: 0;
+    transform: scale(1.25);
   }
 }
 
-.ralli-marquee-track {
-  animation: ralli-marquee 26s linear infinite;
+/*
+ * 이 페이지의 바탕은 사이트 설정과 상관없이 늘 어둡다. 사이트 공통인 저작권 줄과,
+ * 반투명한 메뉴 줄 뒤로 비치는 body 색을 이 페이지에서만 맞춘다.
+ */
+body:has(#ralli) {
+  background: var(--color-ralli-bg);
 }
 
-.ralli-bob {
-  animation: ralli-bob 2.4s ease-in-out infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .ralli-marquee-track,
-  .ralli-bob {
-    animation: none;
-  }
+main:has(#ralli) + footer {
+  --muted-foreground: var(--color-ralli-muted);
+  --border: transparent;
 }

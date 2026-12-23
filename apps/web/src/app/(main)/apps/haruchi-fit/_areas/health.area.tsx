@@ -1,14 +1,11 @@
 import { cn } from '@/lib/utils';
 import { WatchFrame, WatchScreen } from '../../_components/watch-frame';
+import { headingClassName, wrapClassName } from '../../_utils/landing-styles';
 import {
   haruchiFitHealth,
   haruchiFitScreens,
 } from '../_utils/haruchi-fit-content';
-import {
-  bodyClassName,
-  headingClassName,
-  wrapClassName,
-} from '../_utils/haruchi-fit-styles';
+import { bodyClassName } from '../_utils/haruchi-fit-styles';
 
 const watchSizes = '(min-width: 1024px) 350px, 250px';
 

@@ -1,11 +1,9 @@
 import { cn } from '@/lib/utils';
 import { AppDownloadButton } from '../../_components/app-download-button';
+import { wrapClassName } from '../../_utils/landing-styles';
 import { WorkoutGrid } from '../_components/workout-grid';
 import { haruchiFitHero, haruchiFitMeta } from '../_utils/haruchi-fit-content';
-import {
-  downloadButtonClassName,
-  wrapClassName,
-} from '../_utils/haruchi-fit-styles';
+import { downloadButtonClassName } from '../_utils/haruchi-fit-styles';
 
 export function HeroArea() {
   const { eyebrow, heading, body, note, grid } = haruchiFitHero;
