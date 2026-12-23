@@ -1,22 +1,25 @@
+import type { ReactNode } from 'react';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
 import type { AppImage } from '../_utils/app-image';
 
 type Props = {
-  image: AppImage;
   /** 폭은 여기서 정한다. 높이는 비율로 따라온다. */
   className?: string;
-  sizes: string;
   /** 화면보다 짧은 이미지를 쓸 때 아래에 이어질 바탕색 */
   screenClassName?: string;
-};
+} & (
+  | { image: AppImage; sizes: string; children?: never }
+  | { image?: never; sizes?: never; children: ReactNode }
+);
 
-/** 기기 틀 없이 찍은 iPhone 화면을 틀에 넣는다. */
+/** 기기 틀 없이 찍은 iPhone 화면이나, HTML로 그린 화면을 틀에 넣는다. */
 export function PhoneFrame({
   image,
   className,
   sizes,
   screenClassName,
+  children,
 }: Props) {
   return (
     <div
@@ -31,14 +34,18 @@ export function PhoneFrame({
           screenClassName
         )}
       >
-        <Image
-          src={image.src}
-          alt={image.alt}
-          width={image.width}
-          height={image.height}
-          sizes={sizes}
-          className="h-auto w-full"
-        />
+        {image ? (
+          <Image
+            src={image.src}
+            alt={image.alt}
+            width={image.width}
+            height={image.height}
+            sizes={sizes}
+            className="h-auto w-full"
+          />
+        ) : (
+          children
+        )}
       </div>
     </div>
   );

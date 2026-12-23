@@ -1,15 +1,13 @@
 import { cn } from '@/lib/utils';
 import { PhoneFrame } from '../../_components/phone-frame';
-import { PointList } from '../_components/point-list';
+import { PointList } from '../../_components/point-list';
+import { headingClassName, wrapClassName } from '../../_utils/landing-styles';
+import { ShadePoint } from '../_components/shade-point';
 import {
   haruchiFitGrid,
   haruchiFitScreens,
 } from '../_utils/haruchi-fit-content';
-import {
-  bodyClassName,
-  headingClassName,
-  wrapClassName,
-} from '../_utils/haruchi-fit-styles';
+import { bodyClassName, markerClassName } from '../_utils/haruchi-fit-styles';
 
 export function GridArea() {
   return (
@@ -23,7 +21,8 @@ export function GridArea() {
         <h2 className={headingClassName}>{haruchiFitGrid.heading}</h2>
         <p className={bodyClassName}>{haruchiFitGrid.body}</p>
         <PointList
-          shades={haruchiFitGrid.shades}
+          lead={<ShadePoint label={haruchiFitGrid.shades} />}
+          markerClassName={markerClassName}
           points={haruchiFitGrid.points}
           className="mt-7"
         />
