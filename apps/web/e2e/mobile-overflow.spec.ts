@@ -75,3 +75,13 @@ for (const width of [390, 375]) {
     });
   });
 }
+
+test.describe('폭 320px', () => {
+  test.use({ viewport: { width: 320, height: 568 } });
+
+  test('/apps/golf-counter가 옆으로 넘치지 않는다', async ({ page }) => {
+    await page.goto('/apps/golf-counter');
+    await expect(page.locator('main')).toBeVisible();
+    expect(await findOverflow(page)).toEqual([]);
+  });
+});

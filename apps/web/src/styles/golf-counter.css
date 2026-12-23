@@ -1,0 +1,40 @@
+/* 앱이 둥근 글꼴로 쓰는 글자 (홀, 타수, 파). 없는 기기에서는 보통 글꼴로 보인다. */
+.golf-rounded {
+  font-family:
+    ui-rounded,
+    'SF Pro Rounded',
+    -apple-system,
+    'SF Pro Text',
+    system-ui,
+    sans-serif;
+}
+
+/* 첫 화면의 옅은 초록 빛. PC에서는 오른쪽 아래에 옅은 주황 빛을 더한다. */
+.golf-hero {
+  background: radial-gradient(
+    90% 36% at 50% 74%,
+    rgb(52 199 89 / 0.2),
+    transparent
+  );
+}
+
+@media (min-width: 64rem) {
+  .golf-hero {
+    background:
+      radial-gradient(40% 62% at 74% 48%, rgb(52 199 89 / 0.2), transparent),
+      radial-gradient(34% 46% at 100% 100%, rgb(255 159 10 / 0.1), transparent);
+  }
+}
+
+/*
+ * 이 페이지의 바탕은 사이트 설정과 상관없이 늘 어둡다. 사이트 공통인 저작권 줄과,
+ * 반투명한 메뉴 줄 뒤로 비치는 body 색을 이 페이지에서만 맞춘다.
+ */
+body:has(#golf-counter) {
+  background: var(--color-golf-bg);
+}
+
+main:has(#golf-counter) + footer {
+  --muted-foreground: var(--color-golf-muted);
+  --border: transparent;
+}

@@ -1,9 +1,9 @@
 'use client';
 
+import { TapDot } from '../../_components/tap-dot';
 import { WatchFrame } from '../../_components/watch-frame';
 import { useTimeline } from '../../_hooks/useTimeline';
 import { ScoreScreen } from '../_components/score-screen';
-import { TapDot } from '../_components/tap-dot';
 import { type Side, rallySteps, rallyStillIndex } from '../_utils/ralli-motion';
 
 type Props = {

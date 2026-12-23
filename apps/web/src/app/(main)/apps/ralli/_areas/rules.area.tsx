@@ -3,10 +3,10 @@
 import { cn } from '@/lib/utils';
 import { PhoneFrame } from '../../_components/phone-frame';
 import { PointList } from '../../_components/point-list';
+import { TapDot } from '../../_components/tap-dot';
 import { useTimeline } from '../../_hooks/useTimeline';
 import { headingClassName, wrapClassName } from '../../_utils/landing-styles';
 import { NewMatchScreen } from '../_components/new-match-screen';
-import { TapDot } from '../_components/tap-dot';
 import { ralliRules } from '../_utils/ralli-content';
 import {
   type FormatTarget,

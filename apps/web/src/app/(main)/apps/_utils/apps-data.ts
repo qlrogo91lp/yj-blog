@@ -56,15 +56,15 @@ export const apps: App[] = [
     links: [{ label: 'App Store', url: haruchiFitMeta.appStoreUrl }],
   },
   {
-    slug: 'golf-counter',
-    name: 'GolfCounter',
+    slug: golfCounterMeta.slug,
+    name: golfCounterMeta.name,
     description: '골프 라운드 스트로크 카운터 앱',
-    iconSrc: '/golf-counter/golf-counter.png',
+    iconSrc: golfCounterMeta.iconSrc,
     cover: {
       kind: 'watch',
       className: 'bg-[#07130a]',
       watch: {
-        src: '/golf-counter/watch-cover-en.webp',
+        src: '/golf-counter/watch-cover-counter-en.webp',
         alt: 'GolfCounter 워치 화면',
         width: 844,
         height: 1028,
