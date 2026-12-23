@@ -11,11 +11,13 @@ type Props = {
   className?: string;
   /** 다가오기 시작하는 자리. 멈춘 자리에서의 거리다. */
   from?: { x: string; y: string };
+  /** 위치를 값으로 계산할 때 쓴다. */
+  style?: CSSProperties;
 };
 
 /** 화면을 누르는 손가락 자리. 나타나서 누르고 사라지기까지 한 번만 움직인다. */
-export function TapDot({ seconds, className, from }: Props) {
-  const style: CSSProperties & Record<`--${string}`, string> = {
+export function TapDot({ seconds, className, from, style }: Props) {
+  const motionStyle: CSSProperties & Record<`--${string}`, string> = {
     animationDelay: `${seconds - leadSeconds}s`,
     '--tap-from-x': from?.x ?? '0px',
     '--tap-from-y': from?.y ?? '0px',
@@ -25,7 +27,7 @@ export function TapDot({ seconds, className, from }: Props) {
     <span
       data-testid="tap-dot"
       className={cn('app-tap absolute rounded-full bg-white/50', className)}
-      style={style}
+      style={{ ...style, ...motionStyle }}
     />
   );
 }

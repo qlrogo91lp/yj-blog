@@ -15,8 +15,14 @@
   --color-ralli-opp-bg: #261607;
   --color-golf-bg: #050a06;
   --color-golf-fg: #f1f5f1;
+  --color-golf-raised: #0d1710;
+  --color-golf-muted: #9da79f;
   --color-golf-green: #34c759;
-  --color-golf-orange: #ff9f0a;
+  --color-golf-on-green: #04120a;
+  --color-golf-name: #14251a;
+  --color-golf-name-fg: #7fae8b;
+  --color-golf-swing: #30d158;
+  --color-golf-putt: #ff9230;
   --color-haruchi-bg: #1c1c18;
   --color-haruchi-raised: #26261f;
   --color-haruchi-fg: #f5f3ec;
@@ -188,3 +194,4 @@
 @import '../styles/app-landing.css';
 @import '../styles/ralli.css';
 @import '../styles/haruchi-fit.css';
+@import '../styles/golf-counter.css';
