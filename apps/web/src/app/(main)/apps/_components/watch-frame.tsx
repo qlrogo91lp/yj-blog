@@ -10,6 +10,8 @@ type WatchFrameProps = {
   overlay?: ReactNode;
   className?: string;
   sizes: string;
+  /** 첫 화면에 보이는 워치면 켠다. 틀 그림을 바로 받는다. */
+  isEager?: boolean;
 };
 
 /**
@@ -21,6 +23,7 @@ export function WatchFrame({
   overlay,
   className,
   sizes,
+  isEager = false,
 }: WatchFrameProps) {
   return (
     <div className={cn('relative aspect-422/514 flex-none', className)}>
@@ -29,6 +32,7 @@ export function WatchFrame({
         alt=""
         fill
         sizes={sizes}
+        loading={isEager ? 'eager' : 'lazy'}
         className="mask-t-from-87% mask-b-from-87%"
       />
       <div className="absolute top-[17.12%] left-[15.64%] isolate h-[65.76%] w-[68.48%] overflow-hidden rounded-[24.2%/20.7%] bg-black">

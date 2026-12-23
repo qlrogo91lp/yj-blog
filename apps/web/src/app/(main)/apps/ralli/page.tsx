@@ -1,55 +1,55 @@
-import type { Metadata } from 'next';
-import { SITE_NAME } from '@/lib/constants';
-import { FinalCtaArea } from './_areas/final-cta.area';
+import { AppFinalCta } from '../_components/app-final-cta';
+import { AppJsonLd } from '../_components/app-json-ld';
+import { buildAppMetadata } from '../_utils/app-metadata';
+import { HealthArea } from './_areas/health.area';
 import { HeroArea } from './_areas/hero.area';
-import { ReplayArea } from './_areas/replay.area';
+import { RecordsArea } from './_areas/records.area';
 import { RulesArea } from './_areas/rules.area';
 import { WatchArea } from './_areas/watch.area';
-import { WorkoutArea } from './_areas/workout.area';
-import { RalliJsonLd } from './_components/ralli-json-ld';
-import { RalliMarquee } from './_components/ralli-marquee';
-import { ralliMarqueeItems, ralliMeta } from './_utils/ralli-content';
+import { ralliFinalCta, ralliMeta, ralliOgImage } from './_utils/ralli-content';
+import { downloadButtonClassName } from './_utils/ralli-styles';
 
-export const metadata: Metadata = {
-  title: `${ralliMeta.name} — Tennis Score | ${SITE_NAME}`,
-  description: ralliMeta.subtitle,
-  alternates: {
-    canonical: '/apps/ralli',
-  },
-  openGraph: {
-    title: `${ralliMeta.name} — Tennis Score`,
-    description: ralliMeta.subtitle,
-    url: '/apps/ralli',
-    type: 'website',
-    images: [
-      {
-        url: ralliMeta.iconSrc,
-        width: 1024,
-        height: 1024,
-        alt: `${ralliMeta.name} app icon`,
-      },
-    ],
-  },
-  twitter: {
-    card: 'summary_large_image',
-    title: `${ralliMeta.name} — Tennis Score`,
-    description: ralliMeta.subtitle,
-    images: [ralliMeta.iconSrc],
-  },
-};
+export const metadata = buildAppMetadata({
+  slug: ralliMeta.slug,
+  title: ralliMeta.title,
+  description: ralliMeta.description,
+  ogImage: ralliOgImage,
+});
 
 export default function RalliPage() {
   return (
-    <div className="dark relative overflow-x-clip bg-ralli-bg text-ralli-fg">
-      <RalliJsonLd />
+    // id는 저작권 줄과 메뉴 줄 뒤의 색(ralli.css)이 쓴다
+    <div
+      id="ralli"
+      lang="en"
+      className="dark relative overflow-x-clip bg-ralli-bg leading-normal text-ralli-fg antialiased"
+    >
+      <AppJsonLd
+        slug={ralliMeta.slug}
+        name={ralliMeta.name}
+        description={ralliMeta.description}
+        category={ralliMeta.category}
+        subCategory={ralliMeta.subCategory}
+        operatingSystem={ralliMeta.operatingSystem}
+        downloadUrl={ralliMeta.appStoreUrl}
+        iconSrc={ralliMeta.iconSrc}
+      />
 
       <HeroArea />
-      <RalliMarquee items={ralliMarqueeItems} />
-      <WatchArea />
-      <WorkoutArea />
-      <ReplayArea />
       <RulesArea />
-      <FinalCtaArea />
+      <WatchArea />
+      <HealthArea />
+      <RecordsArea />
+      <AppFinalCta
+        heading={ralliFinalCta.heading}
+        body={ralliFinalCta.body}
+        appStoreUrl={ralliMeta.appStoreUrl}
+        privacyHref={ralliMeta.privacyHref}
+        supportEmail={ralliMeta.supportEmail}
+        mutedClassName="text-ralli-muted"
+        linkClassName="hover:text-ralli-fg focus-visible:text-ralli-fg"
+        buttonClassName={downloadButtonClassName}
+      />
     </div>
   );
 }
