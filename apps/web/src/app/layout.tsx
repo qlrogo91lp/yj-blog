@@ -63,11 +63,7 @@ export default function RootLayout({
     <ClerkProvider>
       <html lang="ko" suppressHydrationWarning>
         <body
-          className={cn(
-            geistSans.variable,
-            geistMono.variable,
-            'antialiased'
-          )}
+          className={cn(geistSans.variable, geistMono.variable, 'antialiased')}
         >
           <ThemeProvider>
             <TooltipProvider>

@@ -60,7 +60,7 @@ function GuideItem({ direction, guide, progress }: GuideItemProps) {
   return (
     <motion.div
       className={cn(
-        'relative isolate flex h-13.5 items-center justify-center gap-1.25 overflow-hidden rounded-[14px] text-[13px] whitespace-nowrap lg:h-16.5 lg:gap-2.5 lg:rounded-[18px] lg:text-xl',
+        'relative isolate flex h-13.5 items-center justify-center gap-1.25 overflow-hidden rounded-[14px] text-[13px] whitespace-nowrap max-[359px]:gap-0.5 max-[359px]:text-[11px] lg:h-16.5 lg:gap-2.5 lg:rounded-[18px] lg:text-xl',
         off
       )}
       style={{ color: textColor }}
@@ -77,7 +77,9 @@ function GuideItem({ direction, guide, progress }: GuideItemProps) {
         strokeWidth={2.8}
         className="max-lg:size-3.75"
       />
-      <strong className="text-sm lg:text-xl">{guide.direction}</strong>{' '}
+      <strong className="text-sm max-[359px]:text-xs lg:text-xl">
+        {guide.direction}
+      </strong>{' '}
       {guide.result}
     </motion.div>
   );
