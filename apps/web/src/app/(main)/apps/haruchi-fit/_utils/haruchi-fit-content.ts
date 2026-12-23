@@ -126,14 +126,18 @@ export const haruchiFitWatch = {
   label:
     'Turning the Digital Crown moves from live metrics to the Lift and Cardio switch',
   screens: {
-    from: haruchiFitScreens.watchMetrics,
-    to: haruchiFitScreens.watchLift,
-    toggled: haruchiFitScreens.watchCardio,
+    pages: [
+      { image: haruchiFitScreens.watchMetrics },
+      { image: haruchiFitScreens.watchLift, turn: [0.08, 0.48] },
+    ],
+    toggle: {
+      image: haruchiFitScreens.watchCardio,
+      tap: { top: 25.3, left: 73.5 },
+    },
     pinnedAreas: [
       { top: 7.5, left: 74, width: 20, height: 6.5 },
       { top: 29.5, left: 95.8, width: 4.2, height: 8 },
     ],
-    tap: { top: 25.3, left: 73.5 },
   } satisfies ScrollWatchScreens,
   lift: { time: '54 min', label: 'of weights' },
   cardio: { time: '18 min', label: 'of running' },

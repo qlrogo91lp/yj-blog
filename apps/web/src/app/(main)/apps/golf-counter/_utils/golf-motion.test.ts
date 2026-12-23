@@ -1,64 +1,158 @@
-import { CHIP_OFFSETS, chipRangeAt, stageRangeOf } from './golf-motion';
+import {
+  type RoundStep,
+  countSteps,
+  countStillIndex,
+  heroSteps,
+  heroStillIndex,
+  pageAt,
+  ringSegments,
+  roundScore,
+  scorecardTurns,
+} from './golf-motion';
 
-describe('chipRangeAt', () => {
-  it('첫 칩은 진행도 0.04에서 시작한다', () => {
-    expect(chipRangeAt(0)).toEqual([0.04, 0.5]);
+const total = (steps: RoundStep[]) =>
+  steps.reduce((sum, { seconds }) => sum + seconds, 0);
+
+/** 앞 단계와 값이 같으면 빼고 "총타수 오버파"를 차례로 적는다. */
+const scores = (steps: RoundStep[]) =>
+  steps
+    .map(({ hole }) => {
+      const { total, overPar } = roundScore(hole);
+      return `${total} ${overPar}`;
+    })
+    .filter((score, i, all) => score !== all[i - 1]);
+
+describe('roundScore', () => {
+  // 시안의 "숫자 규칙" 표
+  const pars = [4, 4, 3, 5, 4, 3, 4, 4, 4, 4, 3, 4];
+  const strokes = [5, 5, 3, 5, 5, 3, 5, 4, 4, 5, 3, 4];
+  const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
+
+  it.each([
+    ['첫 화면', heroSteps],
+    ['타수 세기', countSteps],
+  ])('%s의 앞 홀 합계는 숫자 규칙 표와 같다', (_, steps) => {
+    for (const { hole } of steps) {
+      expect(hole.par).toBe(pars[hole.number - 1]);
+      expect(hole.before).toEqual({
+        strokes: sum(strokes.slice(0, hole.number - 1)),
+        par: sum(pars.slice(0, hole.number - 1)),
+      });
+    }
   });
 
-  it('칩마다 0.045씩 시작이 밀린다 — 시차 등장', () => {
-    expect(chipRangeAt(1)[0]).toBeCloseTo(0.085, 5);
-    expect(chipRangeAt(2)[0]).toBeCloseTo(0.13, 5);
-    expect(chipRangeAt(3)[0]).toBeCloseTo(0.175, 5);
-  });
-
-  it('모든 칩의 구간 폭은 0.46으로 같다', () => {
-    [0, 1, 2, 3].forEach((index) => {
-      const [start, end] = chipRangeAt(index);
-      expect(end - start).toBeCloseTo(0.46, 5);
+  it('멈춘 그림은 그 홀을 표의 타수로 마친 모습이다', () => {
+    for (const { hole } of [
+      heroSteps[heroStillIndex],
+      countSteps[countStillIndex],
+    ]) {
+      expect(roundScore(hole).strokes).toBe(strokes[hole.number - 1]);
+    }
+    expect(roundScore(heroSteps[heroStillIndex].hole)).toEqual({
+      strokes: 4,
+      total: 51,
+      overPar: '+5',
     });
-  });
-
-  it('마지막 칩도 진행도 1 안에서 끝난다', () => {
-    expect(chipRangeAt(3)[1]).toBeLessThanOrEqual(1);
   });
 });
 
-describe('CHIP_OFFSETS', () => {
-  it('데스크톱·모바일 모두 칩 4개의 벡터를 갖는다', () => {
-    expect(CHIP_OFFSETS.desktop).toHaveLength(4);
-    expect(CHIP_OFFSETS.mobile).toHaveLength(4);
+describe('첫 화면', () => {
+  it('누를 때마다 총타수와 오버파가 함께 바뀌고 13초에 한 번 되풀이한다', () => {
+    expect(scores(heroSteps)).toEqual([
+      '47 +5',
+      '48 +2',
+      '49 +3',
+      '50 +4',
+      '51 +5',
+    ]);
+    expect(total(heroSteps)).toBeCloseTo(13);
   });
 
-  it('모바일은 세로 이동 위주다 — 좁은 화면에서 가로로 밀면 화면을 벗어난다', () => {
-    CHIP_OFFSETS.mobile.forEach(([x, y]) => {
-      expect(Math.abs(y)).toBeGreaterThan(Math.abs(x));
+  it('스윙 두 번, 퍼트로 바꾸기, 퍼트 두 번 순서로 누른다', () => {
+    expect(heroSteps.flatMap(({ tap }) => tap ?? [])).toEqual([
+      'ring',
+      'ring',
+      'mode',
+      'ring',
+      'ring',
+    ]);
+  });
+});
+
+describe('타수 세기', () => {
+  it('6타까지 갔다가 되돌리고 15.5초에 한 번 되풀이한다', () => {
+    expect(scores(countSteps)).toEqual([
+      '13 +2',
+      '14 -2',
+      '15 -1',
+      '16 0',
+      '17 +1',
+      '18 +2',
+      '19 +3',
+      '18 +2',
+    ]);
+    expect(countSteps.flatMap(({ tap }) => tap ?? [])).toEqual([
+      'par5',
+      'ring',
+      'ring',
+      'ring',
+      'mode',
+      'ring',
+      'ring',
+      'ring',
+      'undo',
+    ]);
+    expect(total(countSteps)).toBeCloseTo(15.5);
+  });
+
+  it('파 고르기, 스윙과 퍼트, 되돌리기 순서로 항목이 켜진다', () => {
+    const lit = countSteps
+      .map(({ point }) => point)
+      .filter((point, i, all) => point !== all[i - 1]);
+    expect(lit).toEqual([2, undefined, 0, undefined, 1, undefined]);
+  });
+});
+
+it.each([
+  ['첫 화면', heroSteps],
+  ['타수 세기', countSteps],
+])('%s: 누른 자리대로만 값이 바뀐다', (_, steps) => {
+  steps.slice(0, -1).forEach(({ hole, tap }, i) => {
+    const next = steps[i + 1].hole;
+    const expected = { ...hole };
+    if (tap === 'mode') expected.mode = 'putt';
+    if (tap === 'undo') expected.putts -= 1;
+    if (tap === 'ring') expected[hole.mode === 'swing' ? 'swings' : 'putts']++;
+    expect(next).toEqual(expected);
+  });
+});
+
+describe('ringSegments', () => {
+  it('스윙 뒤에 퍼트를 채우고 남은 칸은 비워 둔다', () => {
+    expect(ringSegments({ par: 5, swings: 2, putts: 1 })).toEqual({
+      slots: ['swing', 'swing', 'putt', 'empty', 'empty'],
+      overflow: [],
     });
   });
 
-  it('데스크톱은 가로 이동이 살아 있다', () => {
-    CHIP_OFFSETS.desktop.forEach(([x]) => {
-      expect(Math.abs(x)).toBeGreaterThanOrEqual(14);
+  it('파를 넘긴 타수는 바깥 줄로 간다', () => {
+    expect(ringSegments({ par: 5, swings: 3, putts: 3 })).toEqual({
+      slots: ['swing', 'swing', 'swing', 'putt', 'putt'],
+      overflow: ['putt'],
     });
   });
 });
 
-describe('stageRangeOf', () => {
-  it('데스크톱 stage는 50vw에서 94vw로 커진다', () => {
-    expect(stageRangeOf(false).width).toEqual(['50vw', '94vw']);
-    expect(stageRangeOf(false).height).toEqual(['44vh', '86vh']);
-  });
-
-  it('모바일 stage는 처음부터 넓고 낮다', () => {
-    expect(stageRangeOf(true).width).toEqual(['86vw', '96vw']);
-    expect(stageRangeOf(true).height).toEqual(['32vh', '58vh']);
-  });
-
-  it('두 경우 모두 최종 translateY는 0이다 — 중앙에 안착한다', () => {
-    expect(stageRangeOf(false).translateY[1]).toBe('0vh');
-    expect(stageRangeOf(true).translateY[1]).toBe('0vh');
-  });
-
-  it('모서리는 40px에서 28px로 좁아진다', () => {
-    expect(stageRangeOf(false).borderRadius).toEqual([40, 28]);
+describe('pageAt', () => {
+  it.each([
+    [0, 0],
+    [0.23, 0],
+    [0.25, 1],
+    [0.47, 1],
+    [0.69, 1],
+    [0.71, 2],
+    [1, 2],
+  ])('진행 %s에서 %s번째 화면', (progress, page) => {
+    expect(pageAt(progress, scorecardTurns)).toBe(page);
   });
 });

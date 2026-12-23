@@ -1,0 +1,40 @@
+/*
+ * 소개페이지의 스크롤 구간을 화면에 고정하는 조건. 움직임을 줄이지 않았고, 화면이 낮은 가로가 아닐 때다.
+ * `usePinnedSection.ts`의 `lowLandscapeQuery`와 `useReducedMotion`을 뒤집은 것과 같아야 한다.
+ */
+@custom-variant pinned {
+  @media (prefers-reduced-motion: no-preference) {
+    @media (orientation: portrait), (min-height: 560px) {
+      @slot;
+    }
+  }
+}
+
+/* HTML로 그린 앱 화면. 애플 기기에서는 앱과 같은 글꼴로 보인다. */
+.app-screen {
+  font-family: -apple-system, 'SF Pro Text', system-ui, sans-serif;
+}
+
+/* 누르는 자리. 62.5% 지점(0.75초)에 누른다. `tap-dot.tsx`의 `leadSeconds`와 맞춘 값이다. */
+.app-tap {
+  animation: app-tap 1.2s ease-in-out both;
+}
+
+@keyframes app-tap {
+  0% {
+    opacity: 0;
+    transform: translate(var(--tap-from-x), var(--tap-from-y)) scale(1.6);
+  }
+  37.5% {
+    opacity: 1;
+    transform: none;
+  }
+  62.5% {
+    opacity: 1;
+    transform: scale(0.87);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.25);
+  }
+}

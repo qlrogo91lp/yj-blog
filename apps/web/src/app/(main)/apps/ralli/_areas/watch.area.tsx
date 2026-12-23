@@ -1,102 +1,64 @@
 'use client';
 
-import { useState } from 'react';
-import { motion, useMotionValueEvent } from 'framer-motion';
+import { useMotionValue } from 'framer-motion';
 import { cn } from '@/lib/utils';
-import { useSectionProgress } from '../../_hooks/useSectionProgress';
-import { stepIndexAt } from '../../_utils/landing-motion';
-import { RalliSectionLabel } from '../_components/ralli-section-label';
-import { RalliShot } from '../_components/ralli-shot';
-import { ralliWatchSection } from '../_utils/ralli-content';
+import { PointList } from '../../_components/point-list';
+import { usePinnedSection } from '../../_hooks/usePinnedSection';
+import { headingClassName, wrapClassName } from '../../_utils/landing-styles';
+import { CrownGuideAction } from '../_actions/crown-guide.action';
+import { CrownScoreAction } from '../_actions/crown-score.action';
+import { ralliWatch } from '../_utils/ralli-content';
+import { bodyClassName, markerClassName } from '../_utils/ralli-styles';
 
+/**
+ * 화면을 고정하고 스크롤로 크라운과 점수를 움직인다.
+ * 껍데기 높이에서 화면 높이를 뺀 만큼(모바일 1420px, PC 1900px)이 움직임의 길이다.
+ */
 export function WatchArea() {
-  const { ref, progress, isStatic } = useSectionProgress([
-    'start start',
-    'end end',
-  ]);
-  const [activeIndex, setActiveIndex] = useState(0);
-
-  useMotionValueEvent(progress, 'change', (value) => {
-    setActiveIndex(stepIndexAt(value, ralliWatchSection.steps.length));
-  });
+  const { heading, body, label, guides, points } = ralliWatch;
+  const { ref, progress, isStatic } = usePinnedSection();
+  // 움직임이 끝난 30 : 15 화면을 멈춘 그림으로 쓴다
+  const still = useMotionValue(1);
+  const current = isStatic ? still : progress;
 
   return (
-    <section
-      id={ralliWatchSection.id}
-      ref={ref}
-      className={cn(
-        'relative bg-ralli-bg',
-        isStatic ? 'h-auto py-24' : 'h-[240vh] md:h-[300vh]'
-      )}
-    >
+    <section className="bg-ralli-raised">
       <div
-        className={cn(
-          'grid items-center gap-10 px-[max(6vw,32px)]',
-          isStatic
-            ? 'relative grid-cols-1 md:grid-cols-2'
-            : 'sticky top-14 h-[calc(100vh-3.5rem)] grid-cols-1 md:grid-cols-2'
-        )}
+        ref={ref}
+        data-testid="watch-pin"
+        data-static={isStatic}
+        className="relative pinned:h-[calc(100svh+1420px)] lg:pinned:h-[calc(100svh+1900px)]"
       >
-        <div className="max-w-120">
-          <RalliSectionLabel>{ralliWatchSection.label}</RalliSectionLabel>
-          <h2 className="mb-7.5 text-[clamp(30px,4vw,54px)] font-bold leading-[1.02] tracking-[-0.04em] text-pretty">
-            {ralliWatchSection.heading}
-          </h2>
-          <ul className="flex flex-col gap-0.5">
-            {ralliWatchSection.steps.map((step, index) => {
-              const isActive = isStatic || index === activeIndex;
-              return (
-                <li
-                  key={step.id}
-                  data-testid={`ralli-step-${step.id}`}
-                  data-active={isActive}
-                  className={cn(
-                    'rounded-2xl border px-4.5 py-4 transition-all duration-350',
-                    isActive
-                      ? 'border-ralli-lime/35 bg-ralli-lime/10 opacity-100'
-                      : 'border-ralli-fg/8 bg-transparent opacity-40'
-                  )}
-                >
-                  <p className="mb-1 text-[17px] font-semibold tracking-[-0.2px]">
-                    {step.title}
-                  </p>
-                  <p className="text-[14.5px] leading-[1.45] text-ralli-fg/55">
-                    {step.body}
-                  </p>
-                </li>
-              );
-            })}
-          </ul>
+        {/* key를 바꿔 새로 그려야 움직이던 인라인 스타일이 남지 않는다 */}
+        <div
+          key={isStatic ? 'static' : 'scroll'}
+          className="pt-18 lg:py-27.5 pinned:sticky pinned:top-14 pinned:flex pinned:h-[calc(100svh-3.5rem)] pinned:flex-col pinned:justify-center pinned:py-0 lg:pinned:py-0"
+        >
+          <div className={wrapClassName}>
+            <div className="lg:grid lg:grid-cols-[404fr_414fr_284fr] lg:items-center lg:gap-2">
+              <div>
+                <h2 className={headingClassName}>{heading}</h2>
+                <p className={bodyClassName}>{body}</p>
+              </div>
+              <CrownScoreAction
+                label={label}
+                progress={current}
+                className="mx-auto mt-5.5 w-73 lg:mt-0 lg:w-full lg:max-w-105 pinned:w-[min(100%,292px,calc((100svh-360px)*0.82))] lg:pinned:w-[min(100%,420px,calc((100svh-246px)*0.82))]"
+              />
+              <PointList
+                points={points}
+                markerClassName={markerClassName}
+                className="hidden pl-5 lg:flex"
+              />
+            </div>
+            <div className="mt-6.5 lg:mt-11">
+              <CrownGuideAction guides={guides} progress={current} />
+            </div>
+          </div>
         </div>
-
-        <div className="relative grid h-[42vh] place-items-center md:h-[78vh]">
-          <div
-            aria-hidden="true"
-            className="absolute aspect-square w-[78%] rounded-full bg-[radial-gradient(circle,rgba(52,199,89,0.16),transparent_66%)]"
-          />
-          {ralliWatchSection.steps.map((step, index) => {
-            // static일 때는 첫 장만 보여준다. scale도 이 판단을 따라야
-            // 정적 모드에서 축소된 채로 남지 않는다.
-            const isShown = isStatic ? index === 0 : index === activeIndex;
-            return (
-              <motion.div
-                key={step.id}
-                className="absolute"
-                animate={{
-                  opacity: isShown ? 1 : 0,
-                  scale: isShown ? 1 : 0.94,
-                }}
-                transition={{ duration: 0.35, ease: 'easeOut' }}
-              >
-                <RalliShot
-                  image={step.image}
-                  ariaHidden={!isShown}
-                  className="max-h-[38vh] md:max-h-[58vh]"
-                />
-              </motion.div>
-            );
-          })}
-        </div>
+      </div>
+      <div className={cn(wrapClassName, 'pt-5.5 pb-18 lg:hidden')}>
+        <PointList points={points} markerClassName={markerClassName} />
       </div>
     </section>
   );
