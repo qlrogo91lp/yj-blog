@@ -1,4 +1,4 @@
-import { type Page, expect, test } from '@playwright/test';
+import { type Page, expect, test } from './fixtures';
 
 const PATH = '/apps/ralli';
 const APP_STORE_URL = 'https://apps.apple.com/us/app/ralli/id6449350578';

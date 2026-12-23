@@ -1,4 +1,4 @@
-import { type Page, expect, test } from '@playwright/test';
+import { type Page, expect, test } from './fixtures';
 
 const PATH = '/apps/haruchi-fit';
 const APP_STORE_URL = 'https://apps.apple.com/app/id6824680383';

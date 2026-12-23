@@ -1,4 +1,4 @@
-import { type Page, expect, test } from '@playwright/test';
+import { type Page, expect, test } from './fixtures';
 
 /**
  * 좁은 폰에서 옆으로 넘치는지 본다. `overflow-x: clip`이면 스크롤 폭에는 잡히지 않으므로
@@ -22,6 +22,21 @@ function findOverflow(page: Page) {
       })
       .map((el) => `${el.tagName} ${el.textContent?.trim().slice(0, 30)}`);
     return isScrollable ? ['가로 스크롤', ...outside] : outside;
+  });
+}
+
+/**
+ * 글 본문과 댓글을 정해진 글로 바꾼다. 최신 글에 무엇이 쓰여 있든 같은 결과가 나오게 하고,
+ * 글 화면의 틀(제목, 목록, 댓글 칸)이 넘치는지만 본다.
+ */
+function replaceWrittenContent(page: Page) {
+  return page.evaluate(() => {
+    const body = document.querySelector('article .prose');
+    if (!body) throw new Error('글 본문을 찾지 못했다');
+    body.innerHTML = `<h2>소제목</h2><p>${'화면 폭에 맞춰 줄이 바뀌는 본문입니다. '.repeat(5)}</p>`;
+    document
+      .querySelectorAll('main p.whitespace-pre-wrap')
+      .forEach((comment) => (comment.textContent = '댓글입니다.'));
   });
 }
 
@@ -51,7 +66,11 @@ for (const width of [390, 375]) {
         .first()
         .getAttribute('href');
       await page.goto(href ?? '');
-      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      // 본문에도 h1이 있을 수 있어 글 머리의 제목만 본다
+      await expect(
+        page.locator('article > header').getByRole('heading', { level: 1 })
+      ).toBeVisible();
+      await replaceWrittenContent(page);
       expect(await findOverflow(page)).toEqual([]);
     });
   });

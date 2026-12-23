@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 test('헤더에서 시리즈 목록 페이지로 이동', async ({ page }) => {
   await page.goto('/');
