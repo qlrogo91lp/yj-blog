@@ -1,33 +1,6 @@
-'use client';
-
 import type { ReactNode } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
-import { cn } from '@/lib/utils';
+import { PopValue } from '../../_components/pop-value';
 import type { MatchScore } from '../_utils/ralli-motion';
-
-type DigitsProps = {
-  value: string | number;
-  className?: string;
-};
-
-/** 값이 바뀔 때만 톡 튀어나온다. 처음 그릴 때는 움직이지 않는다. */
-function Digits({ value, className }: DigitsProps) {
-  return (
-    <span className={cn('relative block', className)}>
-      <AnimatePresence initial={false}>
-        <motion.span
-          key={value}
-          className="absolute inset-0 text-center"
-          initial={{ opacity: 0, scale: 0.7 }}
-          animate={{ opacity: 1, scale: [0.7, 1.14, 1] }}
-          transition={{ duration: 0.3 }}
-        >
-          {value}
-        </motion.span>
-      </AnimatePresence>
-    </span>
-  );
-}
 
 type Props = MatchScore & {
   /** 바탕과 글자 사이. 점수가 오를 때 반쪽을 밝히는 데 쓴다. */
@@ -46,7 +19,7 @@ export function ScoreScreen({ me, opp, games, flash, tap }: Props) {
     <div className="[container-type:size] size-full">
       <div
         data-testid="score-screen"
-        className="ralli-screen relative size-full leading-none text-white [--spacing:calc(100cqh/514)]"
+        className="app-screen relative size-full leading-none text-white [--spacing:calc(100cqh/514)]"
       >
         <span className="absolute inset-y-0 left-0 w-1/2 bg-ralli-me-bg" />
         <span className="absolute inset-y-0 right-0 w-1/2 bg-ralli-opp-bg" />
@@ -71,12 +44,12 @@ export function ScoreScreen({ me, opp, games, flash, tap }: Props) {
           </span>
 
           <div className="absolute top-81 left-143 h-66 w-136 rounded-full bg-black/80 text-[calc(34*var(--spacing))] font-extrabold shadow-[inset_0_0_0_calc(2*var(--spacing))_rgb(255_255_255/0.3)]">
-            <Digits
+            <PopValue
               value={games[0]}
               className="absolute top-16 left-10 h-34 w-50 text-ralli-me"
             />
             <span className="absolute inset-x-0 top-14 text-center">:</span>
-            <Digits
+            <PopValue
               value={games[1]}
               className="absolute top-16 right-9 h-34 w-50 text-ralli-opp"
             />
@@ -92,11 +65,11 @@ export function ScoreScreen({ me, opp, games, flash, tap }: Props) {
               OPP
             </span>
           </div>
-          <Digits
+          <PopValue
             value={me}
             className="absolute top-255 left-0 h-88 w-211 text-[calc(88*var(--spacing))] font-extrabold tracking-[-0.1em] text-ralli-me"
           />
-          <Digits
+          <PopValue
             value={opp}
             className="absolute top-255 right-0 h-88 w-211 text-[calc(88*var(--spacing))] font-extrabold tracking-[-0.1em] text-ralli-opp"
           />

@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import { cn } from '@/lib/utils';
 
-/** 누르는 순간보다 이만큼 먼저 나타난다. `ralli.css`의 `ralli-tap`과 맞춘 값이다. */
+/** 누르는 순간보다 이만큼 먼저 나타난다. `app-landing.css`의 `app-tap`과 맞춘 값이다. */
 const leadSeconds = 0.75;
 
 type Props = {
@@ -24,7 +24,7 @@ export function TapDot({ seconds, className, from }: Props) {
   return (
     <span
       data-testid="tap-dot"
-      className={cn('ralli-tap absolute rounded-full bg-white/50', className)}
+      className={cn('app-tap absolute rounded-full bg-white/50', className)}
       style={style}
     />
   );

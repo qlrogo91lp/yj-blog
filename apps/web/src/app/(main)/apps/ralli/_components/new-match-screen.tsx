@@ -102,7 +102,7 @@ export function NewMatchScreen({
 }: Props) {
   return (
     <div className="@container size-full">
-      <div className="ralli-screen relative size-full overflow-hidden bg-black leading-none text-white [--spacing:calc(100cqw/402)]">
+      <div className="app-screen relative size-full overflow-hidden bg-black leading-none text-white [--spacing:calc(100cqw/402)]">
         <span className="absolute top-23.5 left-61 text-[calc(17*var(--spacing))] font-semibold">
           9:41
         </span>
