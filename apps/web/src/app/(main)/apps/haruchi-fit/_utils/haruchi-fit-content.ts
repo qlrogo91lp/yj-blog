@@ -128,9 +128,8 @@ export const haruchiFitWatch = {
   screens: {
     pages: [
       { image: haruchiFitScreens.watchMetrics },
-      { image: haruchiFitScreens.watchLift },
+      { image: haruchiFitScreens.watchLift, turn: [0.08, 0.48] },
     ],
-    turns: [[0.08, 0.48]],
     toggle: {
       image: haruchiFitScreens.watchCardio,
       tap: { top: 25.3, left: 73.5 },

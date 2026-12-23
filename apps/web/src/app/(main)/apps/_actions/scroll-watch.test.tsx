@@ -2,6 +2,7 @@ import { act, render, screen } from '@testing-library/react';
 import { type MotionValue, motionValue } from 'framer-motion';
 import {
   ScrollWatchAction,
+  type ScrollWatchScreens,
   ScrollWatchValueAction,
 } from './scroll-watch.action';
 
@@ -22,16 +23,12 @@ async function moveTo(progress: MotionValue<number>, value: number) {
 }
 
 describe('ScrollWatchAction — 세 장 넘기기', () => {
-  const screens = {
+  const screens: ScrollWatchScreens = {
     pages: [
       { id: 'counter', content: <p>Hole 12</p> },
-      { image: image('/front-nine.webp') },
-      { image: image('/back-nine.webp') },
+      { image: image('/front-nine.webp'), turn: [0.08, 0.4] },
+      { image: image('/back-nine.webp'), turn: [0.54, 0.86] },
     ],
-    turns: [
-      [0.08, 0.4],
-      [0.54, 0.86],
-    ] as [number, number][],
   };
 
   it('HTML 화면과 스크린샷을 섞어 순서대로 쌓는다', () => {

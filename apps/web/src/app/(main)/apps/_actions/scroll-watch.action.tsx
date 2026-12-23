@@ -27,14 +27,15 @@ export type ScreenArea = {
 
 /** 워치 화면 한 장. 스크린샷이거나, 바탕까지 칠해 화면 영역을 채우는 HTML이다. */
 export type ScrollWatchPage =
-  | { image: AppImage }
-  | { id: string; content: ReactNode };
+  | { image: AppImage; id?: never; content?: never }
+  | { id: string; content: ReactNode; image?: never };
+
+/** 첫 장 뒤에 이어지는 장. `turn`은 이 장으로 넘어오는 구간이다. */
+type TurnedPage = ScrollWatchPage & { turn: ScrollRange };
 
 export type ScrollWatchScreens = {
-  /** 위에서부터 차례로 보이는 화면 */
-  pages: ScrollWatchPage[];
-  /** 다음 장으로 넘어가는 구간. `pages`보다 하나 적다. */
-  turns: ScrollRange[];
+  /** 위에서부터 차례로 보이는 화면. 둘째 장부터 넘어오는 구간을 함께 적는다. */
+  pages: [ScrollWatchPage, TurnedPage, ...TurnedPage[]];
   /** 마지막 장에서 버튼을 누른 뒤의 화면과 누르는 자리의 가운데 */
   toggle?: {
     image: AppImage;
@@ -134,7 +135,7 @@ type PageProps = {
 };
 
 function PageScreen({ page, sizes, clipPath, children }: PageProps) {
-  if ('image' in page) {
+  if (page.image) {
     return (
       <WatchScreen
         image={{ ...page.image, alt: '' }}
@@ -193,7 +194,7 @@ type ScrollWatchProps = WatchProps & {
 };
 
 /**
- * 화면 넘기기. 빈 워치 틀 위에 화면 여러 장과 크라운을 겹치고, `turns` 구간마다
+ * 화면 넘기기. 빈 워치 틀 위에 화면 여러 장과 크라운을 겹치고, 장마다 적힌 `turn` 구간에
  * 크라운이 돌며 다음 장이 아래에서 올라온다.
  *
  * `toggle`이 있으면 마지막 장에서 버튼까지 누른다.
@@ -208,7 +209,9 @@ export function ScrollWatchAction({
   sizes,
   hintColor = '#ff9500',
 }: ScrollWatchProps) {
-  const { pages, turns, toggle, pinnedAreas = [], shade } = screens;
+  const { pages, toggle, pinnedAreas = [], shade } = screens;
+  const [, ...turnedPages] = pages;
+  const turns = turnedPages.map(({ turn }) => turn);
   const pagesTrack = pageTrack(turns);
   const pageY = useTransform(progress, pagesTrack.input, pagesTrack.output);
   const tapOpacity = useTransform(progress, tapRange, [0, 1, 1, 0]);
@@ -257,7 +260,7 @@ export function ScrollWatchAction({
         >
           {pages.map((page, index) => (
             <PageScreen
-              key={'image' in page ? page.image.src : page.id}
+              key={page.image ? page.image.src : page.id}
               page={page}
               sizes={sizes}
             >
@@ -295,7 +298,7 @@ export function ScrollWatchAction({
           <div className="absolute inset-0 mix-blend-lighten">
             {pages.map((page, index) => (
               <PinnedPage
-                key={'image' in page ? page.image.src : page.id}
+                key={page.image ? page.image.src : page.id}
                 page={page}
                 areas={pinnedAreas}
                 sizes={sizes}
