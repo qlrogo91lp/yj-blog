@@ -47,11 +47,34 @@ export async function handleBotRequest(
 function describeError(error: unknown): string {
   if (!(error instanceof Error)) return 'unknown error';
   if (error instanceof DrizzleQueryError) {
-    const { cause } = error;
-    const code = cause && 'code' in cause ? String(cause.code) : 'unknown';
-    return `database error ${code} ${findConstraint(error) ?? ''}`.trim();
+    return ['database error', ...describeCauses(error.cause)]
+      .concat(findConstraint(error) ?? [])
+      .join(' ');
   }
   return `${error.name}: ${error.message}`;
+}
+
+/**
+ * DB 오류의 원인을 차례로 따라가며 오류 이름과 코드(`22P02`, `ECONNREFUSED` 등)를 모은다.
+ * Postgres 오류 코드가 없으면 연결 오류다. message에는 값이나 연결 주소가 들어갈 수 있어
+ * Neon 서버가 답한 HTTP 상태만 골라 남긴다.
+ */
+function describeCauses(cause: unknown): string[] {
+  const parts: string[] = [];
+  let current = cause;
+  for (let depth = 0; current instanceof Error && depth < 5; depth++) {
+    const code = 'code' in current ? current.code : undefined;
+    const status = current.message.match(
+      /^Server error \(HTTP status (\d{3})\)/
+    )?.[1];
+    parts.push(
+      [current.name, code, status && `HTTP ${status}`].filter(Boolean).join(' ')
+    );
+    // Neon은 fetch가 던진 오류를 cause가 아니라 sourceError에 담는다
+    current =
+      ('sourceError' in current && current.sourceError) || current.cause;
+  }
+  return parts.length > 0 ? [parts.join(' < ')] : ['unknown'];
 }
 
 /** Postgres에 저장할 수 없는 문자(NUL, 짝이 없는 서로게이트)가 있는지 본다. */

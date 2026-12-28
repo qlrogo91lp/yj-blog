@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { revalidateTag } from 'next/cache';
 import { NextRequest } from 'next/server';
+import { NeonDbError } from '@neondatabase/serverless';
 import { DrizzleQueryError, eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '@/db';
@@ -730,4 +731,46 @@ it('DB 오류 로그에 보낸 내용을 남기지 않는다', async () => {
   expect(log.mock.calls[0].join(' ')).not.toContain('비밀');
   execute.mockRestore();
   log.mockRestore();
+});
+
+describe('DB 연결 오류 로그', () => {
+  const url = 'postgresql://user:SECRETPW@db.example.com/x';
+
+  async function readLog(cause: Error) {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const execute = vi
+      .spyOn(db, 'execute')
+      .mockRejectedValueOnce(
+        new DrizzleQueryError('insert into posts', ['비밀 본문'], cause)
+      );
+    await expectError(await create(input), 500, 'internal_error');
+    const line = log.mock.calls[0].join(' ');
+    execute.mockRestore();
+    log.mockRestore();
+
+    expect(line).not.toMatch(/비밀|SECRETPW|undefined/);
+    return line;
+  }
+
+  it('연결하지 못한 까닭을 원인 오류의 코드로 남긴다', async () => {
+    const socket = Object.assign(new Error(`connect ${url}`), {
+      code: 'ECONNREFUSED',
+    });
+    const sourceError = new TypeError('fetch failed', { cause: socket });
+    const cause = Object.assign(
+      new NeonDbError(`Error connecting to database: ${url}`),
+      { sourceError }
+    );
+
+    expect(await readLog(cause)).toBe(
+      '[bot-api] database error NeonDbError < TypeError < Error ECONNREFUSED'
+    );
+  });
+
+  it('Neon 서버가 오류로 답하면 HTTP 상태를 남긴다', async () => {
+    const cause = new NeonDbError(
+      `Server error (HTTP status 503): 비밀 ${url}`
+    );
+    expect(await readLog(cause)).toContain('NeonDbError HTTP 503');
+  });
 });
