@@ -1,4 +1,6 @@
+import { DrizzleQueryError } from 'drizzle-orm';
 import type { z } from 'zod';
+import { findConstraint } from '@/lib/db-error';
 import { authenticateBot } from './authenticate-bot';
 import { BotApiError } from './bot-api-error';
 
@@ -30,12 +32,7 @@ export async function handleBotRequest(
   } catch (error) {
     if (error instanceof BotApiError) return error.toResponse();
 
-    // drizzle 오류의 message에는 본문이 통째로 들어가므로 원인만 남긴다
-    const cause = error instanceof Error ? (error.cause ?? error) : error;
-    console.error(
-      '[bot-api]',
-      cause instanceof Error ? cause.message : 'unknown error'
-    );
+    console.error('[bot-api]', describeError(error));
     return new BotApiError(
       'internal_error',
       '처리하지 못했습니다'
@@ -43,12 +40,43 @@ export async function handleBotRequest(
   }
 }
 
+/**
+ * 로그에 남길 오류 설명. DB 오류의 message에는 보낸 본문이나 값이 들어갈 수 있어
+ * 오류 코드와 제약 조건 이름만 남긴다.
+ */
+function describeError(error: unknown): string {
+  if (!(error instanceof Error)) return 'unknown error';
+  if (error instanceof DrizzleQueryError) {
+    const { cause } = error;
+    const code = cause && 'code' in cause ? String(cause.code) : 'unknown';
+    return `database error ${code} ${findConstraint(error) ?? ''}`.trim();
+  }
+  return `${error.name}: ${error.message}`;
+}
+
+/** Postgres에 저장할 수 없는 문자(NUL, 짝이 없는 서로게이트)가 있는지 본다. */
+function hasUnstorableText(value: unknown): boolean {
+  if (typeof value === 'string') return /[\0\ud800-\udfff]/u.test(value);
+  if (typeof value === 'object' && value !== null) {
+    return Object.values(value).some(hasUnstorableText);
+  }
+  return false;
+}
+
 export function parseInput<T extends z.ZodType>(
   schema: T,
   input: unknown
 ): z.infer<T> {
   const parsed = schema.safeParse(input);
-  if (parsed.success) return parsed.data;
+  if (parsed.success) {
+    if (hasUnstorableText(parsed.data)) {
+      throw new BotApiError(
+        'invalid_request',
+        'NUL처럼 저장할 수 없는 문자가 들어 있습니다'
+      );
+    }
+    return parsed.data;
+  }
 
   const [issue] = parsed.error.issues;
   const path = issue.path.join('.');

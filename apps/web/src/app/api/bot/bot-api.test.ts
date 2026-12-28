@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { revalidateTag } from 'next/cache';
 import { NextRequest } from 'next/server';
-import { eq } from 'drizzle-orm';
+import { DrizzleQueryError, eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '@/db';
 import { categories, postImages, posts, series, tags } from '@/db/schema';
@@ -31,7 +31,7 @@ vi.mock('@/db', async () => {
   return { db: await createTestDb() };
 });
 
-const key = 'test-bot-key';
+const key = 'test-bot-key-0123456789-abcdefghijklmnop';
 const auth = { authorization: `Bearer ${key}` };
 
 const input = {
@@ -192,6 +192,19 @@ describe('인증', () => {
         'invalid_api_key'
       );
 
+      // 앞부분이나 뒷부분만 맞는 키
+      for (const partial of [
+        key.slice(0, -1),
+        key.slice(0, 32),
+        key.slice(1),
+      ]) {
+        await expectError(
+          await call({ authorization: `Bearer ${partial}` }),
+          401,
+          'invalid_api_key'
+        );
+      }
+
       for (const empty of ['', '  ']) {
         vi.stubEnv('BLOG_BOT_API_KEY', empty);
         await expectError(await call(auth), 503, 'api_key_not_configured');
@@ -204,6 +217,49 @@ describe('인증', () => {
       expect(await db.select().from(posts)).toEqual([]);
     }
   );
+});
+
+describe('키 길이', () => {
+  it('32자보다 짧은 키는 맞게 보내도 설정되지 않은 것으로 보고 거절한다', async () => {
+    const call = (value: string) => {
+      vi.stubEnv('BLOG_BOT_API_KEY', value);
+      return getTags(
+        request('GET', '/tags', {
+          headers: { authorization: `Bearer ${value}` },
+        })
+      );
+    };
+
+    await expectError(
+      await call('a'.repeat(31)),
+      503,
+      'api_key_not_configured'
+    );
+    expect((await call('a'.repeat(32))).status).toBe(200);
+    expect((await call('a'.repeat(64))).status).toBe(200);
+  });
+});
+
+it('성공과 오류 응답 모두 캐시하지 않게 한다', async () => {
+  const { id, version } = await createDraft();
+  const responses = await Promise.all([
+    create({ ...input, slug: 'another' }),
+    patch(id, { version, title: '새 제목' }),
+    getPost(request('GET', `/posts/${id}`), params(id)),
+    getPosts(request('GET', '/posts')),
+    getCategories(request('GET', '/categories')),
+    getTags(request('GET', '/tags')),
+    getSeries(request('GET', '/series')),
+    upload(id, png),
+    getPost(request('GET', '/posts/999999'), params(999999)),
+  ]);
+
+  expect(responses.map((response) => response.status)).toEqual([
+    201, 200, 200, 200, 200, 200, 200, 201, 404,
+  ]);
+  for (const response of responses) {
+    expect(response.headers.get('cache-control')).toBe('no-store');
+  }
 });
 
 describe('초안 만들기', () => {
@@ -302,6 +358,21 @@ describe('초안 만들기', () => {
     ['본문 형식 없음', { contentFormat: undefined }],
     ['지우고 나면 빈 본문', { content: '<script>alert(1)</script>' }],
     ['다른 곳의 썸네일', { thumbnailUrl: 'https://evil.com/a.png' }],
+    ['상한을 넘는 본문', { content: 'a'.repeat(150_001) }],
+    [
+      '칸이 너무 많은 표',
+      {
+        content: `|${'a|'.repeat(1000)}\n|${'-|'.repeat(1000)}\n${'|a|\n'.repeat(900)}`,
+      },
+    ],
+    ['NUL이 든 제목', { title: 'a\0b' }],
+    ['NUL이 든 본문', { content: 'a\0b' }],
+    ['NUL이 든 요약', { excerpt: 'a\0b' }],
+    ['NUL이 든 SEO 제목', { metaTitle: 'a\0b' }],
+    ['NUL이 든 태그', { tags: ['a\0b'] }],
+    ['짝이 없는 서로게이트', { title: 'a\ud800' }],
+    ['정수 범위를 넘는 카테고리', { categoryId: 2_147_483_648 }],
+    ['정수 범위를 넘는 시리즈', { seriesId: 2_147_483_648 }],
     ['너무 긴 태그', { tags: ['a'.repeat(51)] }],
   ])('%s는 invalid_request로 거절한다', async (_name, override) => {
     await expectError(
@@ -310,6 +381,26 @@ describe('초안 만들기', () => {
       'invalid_request'
     );
     expect(await db.select().from(posts)).toEqual([]);
+  });
+
+  it('이모지와 정수 범위의 끝은 형식 오류가 아니다', async () => {
+    const { id } = await createDraft({ title: '제목 🎉' });
+    expect((await read(id)).title).toBe('제목 🎉');
+    await expectError(
+      await create({ ...input, slug: 'x', categoryId: 2_147_483_647 }),
+      400,
+      'category_not_found'
+    );
+  });
+
+  it('겹치는 slug로 거절된 요청은 새 태그를 남기지 않는다', async () => {
+    await createDraft();
+    await expectError(
+      await create({ ...input, tags: ['새 태그'] }),
+      409,
+      'slug_conflict'
+    );
+    expect(await db.select().from(tags)).toEqual([]);
   });
 
   it('JSON이 아닌 본문을 거절한다', async () => {
@@ -416,6 +507,9 @@ describe('초안 고치기', () => {
 
   it.each([
     ['버전 없음', { version: undefined, title: 'x' }],
+    ['NUL이 든 버전', { version: 'a\0', title: 'x' }],
+    ['NUL이 든 제목', { title: 'a\0' }],
+    ['정수 범위를 넘는 카테고리', { categoryId: 9_999_999_999 }],
     ['바꿀 항목 없음', {}],
     ['본문만 있고 형식 없음', { content: '글' }],
   ])('%s은 invalid_request로 거절한다', async (_name, override) => {
@@ -493,7 +587,7 @@ describe('사진 올리기', () => {
     expect(image.type).toBe('content');
     expect(image.url).toMatch(
       new RegExp(
-        `^https://assets\\.example\\.com/images/post-${id}/image1-\\d+\\.png$`
+        `^https://assets\\.example\\.com/images/post-${id}/image1-\\d+-[0-9a-f]{8}\\.png$`
       )
     );
     expect(r2.send).toHaveBeenCalledTimes(1);
@@ -502,6 +596,21 @@ describe('사진 올리기', () => {
     expect(image.url.endsWith(rows[0].key)).toBe(true);
     // 사진을 올려도 버전은 그대로라 이어서 본문에 넣을 수 있다
     expect((await read(id)).version).toBe(version);
+  });
+
+  it('같은 순간에 올려도 주소가 겹치지 않는다', async () => {
+    const { id } = await createDraft();
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1_800_000_000_000);
+
+    const responses = await Promise.all(
+      Array.from({ length: 5 }, () => upload(id, png))
+    );
+
+    const urls = await Promise.all(
+      responses.map(async (response) => (await response.json()).image.url)
+    );
+    expect(new Set(urls).size).toBe(5);
+    now.mockRestore();
   });
 
   it('올린 썸네일을 글에 넣을 수 있다', async () => {
@@ -593,5 +702,32 @@ it('예상하지 못한 오류는 내용을 드러내지 않고 internal_error�
   const response = await upload(id, png);
   expect(await response.clone().text()).not.toContain('비밀');
   await expectError(response, 500, 'internal_error');
+  log.mockRestore();
+});
+
+it('DB 오류 로그에 보낸 내용을 남기지 않는다', async () => {
+  const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  const cause = Object.assign(
+    new Error('invalid input syntax for type integer: "비밀 제목"'),
+    { code: '22P02' }
+  );
+  const execute = vi
+    .spyOn(db, 'execute')
+    .mockRejectedValueOnce(
+      new DrizzleQueryError(
+        'insert into posts',
+        ['비밀 제목', '비밀 본문'],
+        cause
+      )
+    );
+
+  const response = await create({ ...input, title: '비밀 제목' });
+
+  expect(await response.clone().text()).not.toContain('비밀');
+  await expectError(response, 500, 'internal_error');
+  expect(log).toHaveBeenCalledTimes(1);
+  expect(log.mock.calls[0].join(' ')).toContain('22P02');
+  expect(log.mock.calls[0].join(' ')).not.toContain('비밀');
+  execute.mockRestore();
   log.mockRestore();
 });
