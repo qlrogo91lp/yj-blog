@@ -1,23 +1,9 @@
 'use server';
 
-import { PutObjectCommand } from '@aws-sdk/client-s3';
 import { auth } from '@clerk/nextjs/server';
-import { eq, max } from 'drizzle-orm';
 import { db } from '@/db';
 import { postImages, posts } from '@/db/schema';
-import { r2, r2Bucket, r2PublicUrl } from '@/lib/r2';
-
-function getExtension(mimeType: string): string {
-  const map: Record<string, string> = {
-    'image/png': '.png',
-    'image/jpeg': '.jpg',
-    'image/gif': '.gif',
-    'image/webp': '.webp',
-    'image/svg+xml': '.svg',
-    'image/avif': '.avif',
-  };
-  return map[mimeType] ?? '.png';
-}
+import { putPostImage } from '@/lib/post-image-upload';
 
 async function createDraftPost(): Promise<number> {
   const [draft] = await db
@@ -61,48 +47,21 @@ export async function uploadImage(
 
   try {
     const resolvedPostId = postId ?? (await createDraftPost());
-    const ext = getExtension(file.type);
-
-    let imageIndex: number;
-    let key: string;
-
-    if (type === 'thumbnail') {
-      imageIndex = 0;
-      key = `images/post-${resolvedPostId}/thumbnail-${Date.now()}${ext}`;
-    } else {
-      const result = await db
-        .select({ maxIndex: max(postImages.index) })
-        .from(postImages)
-        .where(eq(postImages.postId, resolvedPostId));
-      const currentMax = result[0]?.maxIndex ?? 0;
-      imageIndex = currentMax + 1;
-      key = `images/post-${resolvedPostId}/image${imageIndex}-${Date.now()}${ext}`;
-    }
-
-    const buffer = Buffer.from(await file.arrayBuffer());
-
-    await r2.send(
-      new PutObjectCommand({
-        Bucket: r2Bucket,
-        Key: key,
-        Body: buffer,
-        ContentType: file.type,
-        // 업로드 키에 타임스탬프가 포함돼 매 업로드마다 유일한 키가 생성되므로
-        // (썸네일 재업로드·인덱스 재사용 시에도 충돌하지 않는다) immutable이 안전하다.
-        // 이 헤더가 없으면 next/image는 minimumCacheTTL로 폴백하고,
-        // 본문 raw <img>는 브라우저 캐시가 아예 걸리지 않는다.
-        CacheControl: 'public, max-age=31536000, immutable',
-      })
-    );
+    const { key, index, url } = await putPostImage({
+      postId: resolvedPostId,
+      type,
+      body: Buffer.from(await file.arrayBuffer()),
+      contentType: file.type,
+    });
 
     await db.insert(postImages).values({
       postId: resolvedPostId,
       key,
       type,
-      index: imageIndex,
+      index,
     });
 
-    return { url: `${r2PublicUrl}/${key}`, postId: resolvedPostId };
+    return { url, postId: resolvedPostId };
   } catch {
     return { error: '업로드에 실패했습니다' };
   }
