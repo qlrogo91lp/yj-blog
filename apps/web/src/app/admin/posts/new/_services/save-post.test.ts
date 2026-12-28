@@ -1,3 +1,4 @@
+import { revalidateTag } from 'next/cache';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '@/db';
 import { postImages, posts } from '@/db/schema';
@@ -158,6 +159,17 @@ describe('savePost — publishedAt 결정 로직', () => {
     expect(updateSetArgs[0].publishedAt).toBeNull();
     if (result.success) {
       expect(result.publishedAt).toBeNull();
+    }
+  });
+
+  it('저장하면 공개 목록 캐시를 바로 만료시킨다', async () => {
+    selectResult = [{ publishedAt: null }];
+    vi.mocked(revalidateTag).mockClear();
+
+    await savePost({ ...baseInput, status: 'published' });
+
+    for (const tag of ['posts', 'series', 'tags']) {
+      expect(revalidateTag).toHaveBeenCalledWith(tag, { expire: 0 });
     }
   });
 

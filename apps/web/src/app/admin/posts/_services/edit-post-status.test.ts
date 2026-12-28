@@ -1,3 +1,4 @@
+import { revalidateTag } from 'next/cache';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { updatePostStatus } from '@/db/queries/posts';
 import { editPostStatus } from './edit-post-status';
@@ -45,6 +46,14 @@ describe('editPostStatus', () => {
 
     expect(result).toEqual({ success: true });
     expect(updatePostStatus).toHaveBeenCalledWith(7, 'draft');
+  });
+
+  it('공개 목록이 옛 내용을 한 번 더 보여 주지 않도록 캐시를 바로 만료시킨다', async () => {
+    await editPostStatus(7, 'draft');
+
+    for (const tag of ['posts', 'series', 'tags']) {
+      expect(revalidateTag).toHaveBeenCalledWith(tag, { expire: 0 });
+    }
   });
 
   it('정의되지 않은 상태값이면 실패한다', async () => {

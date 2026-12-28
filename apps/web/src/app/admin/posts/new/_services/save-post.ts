@@ -1,12 +1,11 @@
 'use server';
 
-import { revalidatePath, revalidateTag } from 'next/cache';
 import { auth } from '@clerk/nextjs/server';
 import { eq, inArray } from 'drizzle-orm';
 import { db } from '@/db';
-import { CACHE_TAGS } from '@/db/cache-tags';
 import { postImages, postTags, posts } from '@/db/schema';
 import { deleteR2Objects, r2PublicUrl } from '@/lib/r2';
+import { revalidatePostCaches } from '@/lib/revalidate-posts';
 import { postFormSchema } from '@/types/post';
 import { extractR2Keys } from '../_utils/extract-r2-keys';
 
@@ -97,10 +96,7 @@ export async function savePost(input: SavePostInput): Promise<SavePostResult> {
         input.thumbnailUrl ?? null
       );
 
-      revalidateTag(CACHE_TAGS.posts, 'max');
-      revalidateTag(CACHE_TAGS.series, 'max');
-      revalidateTag(CACHE_TAGS.tags, 'max');
-      revalidatePath('/admin/posts');
+      revalidatePostCaches();
       return { success: true, postId: input.postId, status, publishedAt };
     } else {
       // INSERT
@@ -129,10 +125,7 @@ export async function savePost(input: SavePostInput): Promise<SavePostResult> {
         input.thumbnailUrl ?? null
       );
 
-      revalidateTag(CACHE_TAGS.posts, 'max');
-      revalidateTag(CACHE_TAGS.series, 'max');
-      revalidateTag(CACHE_TAGS.tags, 'max');
-      revalidatePath('/admin/posts');
+      revalidatePostCaches();
       return { success: true, postId: newPost.id, status, publishedAt };
     }
   } catch (error) {

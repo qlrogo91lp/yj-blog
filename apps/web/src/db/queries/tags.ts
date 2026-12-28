@@ -1,12 +1,13 @@
 import { unstable_cache } from 'next/cache';
-import { count, desc, eq, inArray, notExists } from 'drizzle-orm';
+import { and, count, desc, eq, exists, inArray, notExists } from 'drizzle-orm';
 import { db } from '@/db';
 import { CACHE_TAGS } from '@/db/cache-tags';
 import { categories, postTags, posts, tags } from '@/db/schema';
 import type { PostWithCategory, TagSummary } from '@/types';
 
 /**
- * 전체 태그 목록 (글 수 포함)
+ * 관리자용 전체 태그 목록. 글이 없는 태그도 나오고 글 수에 초안을 포함한다.
+ * 공개 화면에서는 selectPublishedTags를 쓴다.
  */
 export const getAllTags = unstable_cache(
   async () => {
@@ -30,20 +31,59 @@ export const getAllTags = unstable_cache(
 );
 
 /**
- * slug로 태그 단건 조회
+ * 공개 화면용 태그 목록. 발행된 글이 있는 태그만 나오고 발행된 글만 센다.
+ */
+export const selectPublishedTags = unstable_cache(
+  async () => {
+    return db
+      .select({
+        id: tags.id,
+        name: tags.name,
+        slug: tags.slug,
+        createdAt: tags.createdAt,
+        postCount: count(posts.id),
+      })
+      .from(tags)
+      .innerJoin(postTags, eq(tags.id, postTags.tagId))
+      .innerJoin(
+        posts,
+        and(eq(postTags.postId, posts.id), eq(posts.status, 'published'))
+      )
+      .groupBy(tags.id)
+      .orderBy(tags.name);
+  },
+  ['tags-published'],
+  { tags: [CACHE_TAGS.tags, CACHE_TAGS.posts] }
+);
+
+/**
+ * slug로 공개 태그 단건 조회. 발행된 글이 없는 태그는 없는 태그와 같이 null이다.
  */
 export const getTagBySlug = unstable_cache(
   async (slug: string) => {
     const result = await db
       .select()
       .from(tags)
-      .where(eq(tags.slug, slug))
+      .where(
+        and(
+          eq(tags.slug, slug),
+          exists(
+            db
+              .select({ postId: postTags.postId })
+              .from(postTags)
+              .innerJoin(posts, eq(postTags.postId, posts.id))
+              .where(
+                and(eq(postTags.tagId, tags.id), eq(posts.status, 'published'))
+              )
+          )
+        )
+      )
       .limit(1);
 
     return result[0] ?? null;
   },
-  ['tag-by-slug'],
-  { tags: [CACHE_TAGS.tags] }
+  ['published-tag-by-slug'],
+  { tags: [CACHE_TAGS.tags, CACHE_TAGS.posts] }
 );
 
 /**
@@ -55,6 +95,7 @@ export const getPostsByTag = unstable_cache(
     { page = 1, limit = 10 }: { page?: number; limit?: number } = {}
   ) => {
     const offset = (page - 1) * limit;
+    const where = and(eq(postTags.tagId, tagId), eq(posts.status, 'published'));
 
     const [items, totalResult] = await Promise.all([
       db
@@ -62,7 +103,7 @@ export const getPostsByTag = unstable_cache(
         .from(posts)
         .innerJoin(postTags, eq(posts.id, postTags.postId))
         .leftJoin(categories, eq(posts.categoryId, categories.id))
-        .where(eq(postTags.tagId, tagId))
+        .where(where)
         .orderBy(desc(posts.publishedAt))
         .limit(limit)
         .offset(offset),
@@ -70,7 +111,7 @@ export const getPostsByTag = unstable_cache(
         .select({ total: count() })
         .from(posts)
         .innerJoin(postTags, eq(posts.id, postTags.postId))
-        .where(eq(postTags.tagId, tagId)),
+        .where(where),
     ]);
 
     return {
@@ -83,7 +124,7 @@ export const getPostsByTag = unstable_cache(
       limit,
     };
   },
-  ['posts-by-tag'],
+  ['published-posts-by-tag'],
   { tags: [CACHE_TAGS.tags, CACHE_TAGS.posts] }
 );
 
