@@ -38,7 +38,7 @@ Writer 봇이 글을 **초안으로** 넣는 API다. 발행과 삭제는 없다.
 
 ### 인증
 
-모든 요청에 `Authorization: Bearer <BLOG_BOT_API_KEY>` 헤더를 보낸다. 키는 `openssl rand -base64 32`로 만들어 환경 변수에 넣는다. 키가 없는 환경에서는 모든 요청을 거절한다.
+모든 요청에 `Authorization: Bearer <BLOG_BOT_API_KEY>` 헤더를 보낸다. 키는 `openssl rand -base64 32`로 만들어 환경 변수에 넣는다. 키가 없거나 32자보다 짧은 환경에서는 모든 요청을 거절한다.
 
 ### 경로
 
@@ -88,12 +88,15 @@ curl -X POST https://yjlogs.com/api/bot/posts/42/images \
 
 - JPEG, PNG, WebP, GIF, AVIF만 받는다. 형식은 파일 내용으로 확인한다. SVG는 받지 않는다.
 - 사진은 4MB, 요청 전체는 4.5MB까지다. Vercel이 4.5MB를 넘는 요청을 먼저 막으면 JSON 대신 `413 FUNCTION_PAYLOAD_TOO_LARGE`가 온다. 상태 코드 413으로 판단한다.
-- 초안을 만들고 → 사진을 한 장씩 올리고 → 받은 `url`을 본문이나 `thumbnailUrl`에 넣어 고친다. 사진을 올려도 `version`은 바뀌지 않는다.
+- 초안을 만들고 → 사진을 올리고 → 받은 `url`을 본문이나 `thumbnailUrl`에 넣어 고친다. 사진을 올려도 `version`은 바뀌지 않는다.
 - 관리자 화면에서 저장하면 본문과 썸네일에 쓰이지 않은 사진은 지워진다. 올린 사진은 바로 본문에 넣는다.
 
 ### 본문에 남는 것
 
 허용 목록(`src/lib/sanitize-html.ts`)에 있는 태그와 속성만 남긴다. 스크립트, 이벤트 속성, `javascript:` 링크, 유튜브가 아닌 iframe은 지운다. 편집기의 이미지 크기·정렬·캡션, 갤러리(`div[data-gallery]`), 유튜브(`::youtube[영상ID]`), 표, 글자색은 그대로 남는다. 편집기에 새 블록을 추가하면 이 목록에도 추가한다.
+
+- 본문은 150,000자까지, Markdown 표는 모두 합쳐 5,000칸까지 받는다. 짧은 행도 머리글 칸 수만큼 센다.
+- **편집기가 모르는 형식은 쓰지 않는다:** h4~h6, 체크 목록(`- [ ]`), 접기(`details`), 위·아래 첨자(`sup`, `sub`. 각주 포함), `kbd`. 저장은 되지만 관리자 편집기에서 열어 저장하면 일반 글자로 바뀌거나 사라진다.
 
 ### 오류
 
@@ -110,7 +113,7 @@ curl -X POST https://yjlogs.com/api/bot/posts/42/images \
 | 413  | `payload_too_large`                                         | 사진이나 요청이 너무 큼                |
 | 415  | `unsupported_image_type`                                    | 받지 않는 사진 형식                    |
 | 500  | `internal_error`                                            | 처리 중 오류                           |
-| 503  | `api_key_not_configured`                                    | 이 환경에 키가 설정되지 않음           |
+| 503  | `api_key_not_configured`                                    | 이 환경에 키가 없거나 32자보다 짧음    |
 
 ## 브랜치 전략
 
