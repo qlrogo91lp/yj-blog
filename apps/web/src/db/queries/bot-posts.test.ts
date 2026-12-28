@@ -1,7 +1,7 @@
 import { type SQL, eq, sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '@/db';
-import { postImages, posts, tags } from '@/db/schema';
+import { postImages, postTags, posts, tags } from '@/db/schema';
 import {
   insertDraft,
   insertDraftImage,
@@ -155,6 +155,26 @@ describe('updateDraft', () => {
 
     await updateDraft(id, third!.version, {}, []);
     expect((await read(id)).tags).toEqual([]);
+  });
+
+  it('새 태그와 기존 태그를 섞어도 고른 순서대로 행을 넣는다', async () => {
+    // 넣은 순서를 보려고 행의 물리적 위치로 읽는다. 앱의 조회 순서와는 다르다
+    const readInsertedOrder = async (id: number) =>
+      (
+        await db
+          .select({ name: tags.name })
+          .from(postTags)
+          .innerJoin(tags, eq(tags.id, postTags.tagId))
+          .where(eq(postTags.postId, id))
+          .orderBy(sql`${postTags}.ctid`)
+      ).map((tag) => tag.name);
+    await insertDraft({ ...draft, slug: 'other' }, ['B', 'D']);
+
+    const created = await insertDraft(draft, ['C', 'D', 'A', 'B']);
+    expect(await readInsertedOrder(created.id)).toEqual(['C', 'D', 'A', 'B']);
+
+    await updateDraft(created.id, created.version, {}, ['B', 'E', 'C', 'A']);
+    expect(await readInsertedOrder(created.id)).toEqual(['B', 'E', 'C', 'A']);
   });
 
   it('다른 글의 태그는 건드리지 않는다', async () => {

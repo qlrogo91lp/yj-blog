@@ -1,7 +1,7 @@
-import { eq, sql } from 'drizzle-orm';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { type SQL, eq, sql } from 'drizzle-orm';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '@/db';
-import { selectBotPostById } from '@/db/queries/bot-posts';
+import { selectBotPostById, updateDraft } from '@/db/queries/bot-posts';
 import { postTags, posts, tags } from '@/db/schema';
 import { savePost } from './save-post';
 
@@ -120,5 +120,97 @@ describe('savePost — 글과 태그를 한 번에 저장한다', () => {
     const [second] = await db.select().from(posts);
     expect(second.publishedAt).toEqual(first.publishedAt);
     expect(second.title).toBe('새 제목');
+  });
+
+  it('고른 순서대로 행을 넣고, 순서만 바꿔 저장해도 다시 넣는다', async () => {
+    const [a, b, c] = tagIds;
+    // 넣은 순서를 보려고 행의 물리적 위치로 읽는다. 앱의 조회 순서와는 다르다
+    const readInsertedOrder = async (id: number) =>
+      (
+        await db
+          .select()
+          .from(postTags)
+          .where(eq(postTags.postId, id))
+          .orderBy(sql`${postTags}.ctid`)
+      ).map((row) => row.tagId);
+
+    const postId = await save({ tagIds: [c, a, b] });
+    expect(await readInsertedOrder(postId)).toEqual([c, a, b]);
+
+    await save({ postId, tagIds: [b, c, a] });
+    expect(await readInsertedOrder(postId)).toEqual([b, c, a]);
+
+    await save({ postId, tagIds: [b, b, a] });
+    expect(await readInsertedOrder(postId)).toEqual([b, a]);
+  });
+});
+
+describe('savePost — 읽고 저장하는 사이 봇이 저장하면', () => {
+  /** 관리자의 저장 문장이 실행되기 직전에 봇의 저장을 times번 끼워 넣는다. */
+  function interleaveBot(postId: number, times: number) {
+    const execute = db.execute.bind(db);
+    let left = times;
+    let isBotSaving = false;
+    return vi.spyOn(db, 'execute').mockImplementation((async (query: SQL) => {
+      if (!isBotSaving && left > 0) {
+        left -= 1;
+        isBotSaving = true;
+        const post = await selectBotPostById(postId);
+        const saved = await updateDraft(
+          postId,
+          post!.version,
+          { title: '봇 제목', content: '<p>봇</p>' },
+          ['봇 태그']
+        );
+        expect(saved).not.toBeNull();
+        isBotSaving = false;
+      }
+      return execute(query);
+    }) as never);
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('다시 읽고 저장해 관리자의 제목, 본문, 태그만 남긴다', async () => {
+    const [a, b] = tagIds;
+    const postId = await save({ tagIds: [a] });
+    interleaveBot(postId, 2);
+
+    await save({ postId, title: '관리자 제목', tagIds: [b] });
+
+    const post = await selectBotPostById(postId);
+    expect(post).toMatchObject({
+      title: '관리자 제목',
+      content: input.content,
+    });
+    expect(post!.tags.map((tag) => tag.id)).toEqual([b]);
+  });
+
+  it('계속 바뀌면 다섯 번까지만 시도하고 원래 오류 문구로 끝낸다', async () => {
+    const postId = await save();
+    // 봇 저장 한 번에 문장 하나, 관리자 시도 한 번에 문장 하나를 쓴다
+    const execute = interleaveBot(postId, 100);
+
+    expect(await savePost({ ...input, postId })).toEqual({
+      success: false,
+      error: '저장에 실패했습니다',
+    });
+    expect(execute).toHaveBeenCalledTimes(10);
+  });
+
+  it('읽은 뒤 글이 지워지면 찾을 수 없다고 답한다', async () => {
+    const postId = await save();
+    const execute = db.execute.bind(db);
+    vi.spyOn(db, 'execute').mockImplementationOnce((async (query: SQL) => {
+      await db.delete(posts);
+      return execute(query);
+    }) as never);
+
+    expect(await savePost({ ...input, postId })).toEqual({
+      success: false,
+      error: '글을 찾을 수 없습니다',
+    });
   });
 });
