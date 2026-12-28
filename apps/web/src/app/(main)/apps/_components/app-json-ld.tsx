@@ -1,3 +1,4 @@
+import { serializeJsonLd } from '@/lib/json-ld';
 import { appUrl, assetUrl } from '../_utils/app-metadata';
 
 type Props = {
@@ -42,7 +43,7 @@ export function AppJsonLd({
     <script
       type="application/ld+json"
       dangerouslySetInnerHTML={{
-        __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c'),
+        __html: serializeJsonLd(jsonLd),
       }}
     />
   );
