@@ -203,7 +203,7 @@ export async function selectTagsByPostIds(
 }
 
 /**
- * 태그 이름(대소문자 무시)을 기존 태그 번호와 새로 만들 태그로 나눈다. 저장하지 않는다.
+ * 태그 이름(대소문자 무시)을 순서대로 기존 태그 번호나 새로 만들 태그로 바꾼다. 저장하지 않는다.
  *
  * slug로 찾으면 slug에서 지워지는 글자만 다른 이름(`C`, `C++`)이 같은 태그가 되므로
  * 이름으로만 찾는다. 새 slug가 이미 쓰이거나 글자가 남지 않으면(한글 이름) 이름의
@@ -213,18 +213,23 @@ export async function selectPostTagSelection(
   names: string[]
 ): Promise<PostTagSelection> {
   const byKey = new Map(names.map((name) => [name.toLowerCase(), name]));
-  if (byKey.size === 0) return { tagIds: [] };
+  if (byKey.size === 0) return [];
+  const orderedKeys = [...byKey.keys()];
 
   const existing = await db
     .select({ id: tags.id, name: tags.name })
     .from(tags)
     .where(inArray(sql`lower(${tags.name})`, [...byKey.keys()]));
-  for (const tag of existing) byKey.delete(tag.name.toLowerCase());
+  const selected = new Map<string, PostTagSelection[number]>();
+  for (const tag of existing) {
+    selected.set(tag.name.toLowerCase(), tag.id);
+    byKey.delete(tag.name.toLowerCase());
+  }
 
   const candidates = [...byKey].map(([key, name]) => {
     const hash = createHash('sha256').update(key).digest('hex').slice(0, 8);
     const base = /[a-z0-9]/.test(key) ? generateSlug(name).slice(0, 41) : 'tag';
-    return { name, base, unique: `${base}-${hash}` };
+    return { key, name, base, unique: `${base}-${hash}` };
   });
   // 'tag'는 한글 이름이 함께 쓰는 앞부분이라 그대로는 쓰지 않는다
   const usedSlugs = new Set(['tag']);
@@ -241,13 +246,13 @@ export async function selectPostTagSelection(
     for (const { slug } of rows) usedSlugs.add(slug);
   }
 
-  const newTags = candidates.map(({ name, base, unique }) => {
+  for (const { key, name, base, unique } of candidates) {
     const slug = usedSlugs.has(base) ? unique : base;
     usedSlugs.add(slug);
-    return { name, slug };
-  });
+    selected.set(key, { name, slug });
+  }
 
-  return { tagIds: existing.map((tag) => tag.id), newTags };
+  return orderedKeys.flatMap((key) => selected.get(key) ?? []);
 }
 
 /**
