@@ -1,3 +1,4 @@
+import { serializeJsonLd } from '@/lib/json-ld';
 import { buildArticleJsonLd } from '../_utils/build-article-json-ld';
 
 type Props = {
@@ -20,7 +21,7 @@ export function ArticleJsonLd({ post, blogName, baseUrl }: Props) {
   return (
     <script
       type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(json) }}
+      dangerouslySetInnerHTML={{ __html: serializeJsonLd(json) }}
     />
   );
 }

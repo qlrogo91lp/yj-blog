@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ContentContainer } from '@/components/layout/content-container';
 import { Badge } from '@/components/ui/badge';
-import { getAllTags } from '@/db/queries/tags';
+import { selectPublishedTags } from '@/db/queries/tags';
 
 export const metadata: Metadata = {
   title: '태그 목록',
@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 };
 
 export default async function TagsPage() {
-  const tags = await getAllTags();
+  const tags = await selectPublishedTags();
 
   return (
     <ContentContainer className="py-8">

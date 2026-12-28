@@ -1,12 +1,25 @@
 import { unstable_cache } from 'next/cache';
-import { count, desc, eq, inArray, notExists } from 'drizzle-orm';
+import {
+  and,
+  count,
+  desc,
+  eq,
+  exists,
+  inArray,
+  notExists,
+  sql,
+} from 'drizzle-orm';
+import { createHash } from 'node:crypto';
 import { db } from '@/db';
 import { CACHE_TAGS } from '@/db/cache-tags';
 import { categories, postTags, posts, tags } from '@/db/schema';
+import { generateSlug } from '@/lib/slugify';
 import type { PostWithCategory, TagSummary } from '@/types';
+import type { PostTagSelection } from './post-with-tags';
 
 /**
- * 전체 태그 목록 (글 수 포함)
+ * 관리자용 전체 태그 목록. 글이 없는 태그도 나오고 글 수에 초안을 포함한다.
+ * 공개 화면에서는 selectPublishedTags를 쓴다.
  */
 export const getAllTags = unstable_cache(
   async () => {
@@ -30,20 +43,59 @@ export const getAllTags = unstable_cache(
 );
 
 /**
- * slug로 태그 단건 조회
+ * 공개 화면용 태그 목록. 발행된 글이 있는 태그만 나오고 발행된 글만 센다.
+ */
+export const selectPublishedTags = unstable_cache(
+  async () => {
+    return db
+      .select({
+        id: tags.id,
+        name: tags.name,
+        slug: tags.slug,
+        createdAt: tags.createdAt,
+        postCount: count(posts.id),
+      })
+      .from(tags)
+      .innerJoin(postTags, eq(tags.id, postTags.tagId))
+      .innerJoin(
+        posts,
+        and(eq(postTags.postId, posts.id), eq(posts.status, 'published'))
+      )
+      .groupBy(tags.id)
+      .orderBy(tags.name);
+  },
+  ['tags-published'],
+  { tags: [CACHE_TAGS.tags, CACHE_TAGS.posts] }
+);
+
+/**
+ * slug로 공개 태그 단건 조회. 발행된 글이 없는 태그는 없는 태그와 같이 null이다.
  */
 export const getTagBySlug = unstable_cache(
   async (slug: string) => {
     const result = await db
       .select()
       .from(tags)
-      .where(eq(tags.slug, slug))
+      .where(
+        and(
+          eq(tags.slug, slug),
+          exists(
+            db
+              .select({ postId: postTags.postId })
+              .from(postTags)
+              .innerJoin(posts, eq(postTags.postId, posts.id))
+              .where(
+                and(eq(postTags.tagId, tags.id), eq(posts.status, 'published'))
+              )
+          )
+        )
+      )
       .limit(1);
 
     return result[0] ?? null;
   },
-  ['tag-by-slug'],
-  { tags: [CACHE_TAGS.tags] }
+  ['published-tag-by-slug'],
+  { tags: [CACHE_TAGS.tags, CACHE_TAGS.posts] }
 );
 
 /**
@@ -55,6 +107,7 @@ export const getPostsByTag = unstable_cache(
     { page = 1, limit = 10 }: { page?: number; limit?: number } = {}
   ) => {
     const offset = (page - 1) * limit;
+    const where = and(eq(postTags.tagId, tagId), eq(posts.status, 'published'));
 
     const [items, totalResult] = await Promise.all([
       db
@@ -62,7 +115,7 @@ export const getPostsByTag = unstable_cache(
         .from(posts)
         .innerJoin(postTags, eq(posts.id, postTags.postId))
         .leftJoin(categories, eq(posts.categoryId, categories.id))
-        .where(eq(postTags.tagId, tagId))
+        .where(where)
         .orderBy(desc(posts.publishedAt))
         .limit(limit)
         .offset(offset),
@@ -70,7 +123,7 @@ export const getPostsByTag = unstable_cache(
         .select({ total: count() })
         .from(posts)
         .innerJoin(postTags, eq(posts.id, postTags.postId))
-        .where(eq(postTags.tagId, tagId)),
+        .where(where),
     ]);
 
     return {
@@ -83,7 +136,7 @@ export const getPostsByTag = unstable_cache(
       limit,
     };
   },
-  ['posts-by-tag'],
+  ['published-posts-by-tag'],
   { tags: [CACHE_TAGS.tags, CACHE_TAGS.posts] }
 );
 
@@ -147,6 +200,54 @@ export async function selectTagsByPostIds(
   )();
 
   return new Map(entries);
+}
+
+/**
+ * 태그 이름(대소문자 무시)을 기존 태그 번호와 새로 만들 태그로 나눈다. 저장하지 않는다.
+ *
+ * slug로 찾으면 slug에서 지워지는 글자만 다른 이름(`C`, `C++`)이 같은 태그가 되므로
+ * 이름으로만 찾는다. 새 slug가 이미 쓰이거나 글자가 남지 않으면(한글 이름) 이름의
+ * 해시를 붙여 겹치지 않게 한다.
+ */
+export async function selectPostTagSelection(
+  names: string[]
+): Promise<PostTagSelection> {
+  const byKey = new Map(names.map((name) => [name.toLowerCase(), name]));
+  if (byKey.size === 0) return { tagIds: [] };
+
+  const existing = await db
+    .select({ id: tags.id, name: tags.name })
+    .from(tags)
+    .where(inArray(sql`lower(${tags.name})`, [...byKey.keys()]));
+  for (const tag of existing) byKey.delete(tag.name.toLowerCase());
+
+  const candidates = [...byKey].map(([key, name]) => {
+    const hash = createHash('sha256').update(key).digest('hex').slice(0, 8);
+    const base = /[a-z0-9]/.test(key) ? generateSlug(name).slice(0, 41) : 'tag';
+    return { name, base, unique: `${base}-${hash}` };
+  });
+  // 'tag'는 한글 이름이 함께 쓰는 앞부분이라 그대로는 쓰지 않는다
+  const usedSlugs = new Set(['tag']);
+  if (candidates.length > 0) {
+    const rows = await db
+      .select({ slug: tags.slug })
+      .from(tags)
+      .where(
+        inArray(
+          tags.slug,
+          candidates.map(({ base }) => base)
+        )
+      );
+    for (const { slug } of rows) usedSlugs.add(slug);
+  }
+
+  const newTags = candidates.map(({ name, base, unique }) => {
+    const slug = usedSlugs.has(base) ? unique : base;
+    usedSlugs.add(slug);
+    return { name, slug };
+  });
+
+  return { tagIds: existing.map((tag) => tag.id), newTags };
 }
 
 /**

@@ -1,6 +1,6 @@
 'use server';
 
-import { revalidatePath, revalidateTag } from 'next/cache';
+import { revalidateTag } from 'next/cache';
 import { auth } from '@clerk/nextjs/server';
 import { eq } from 'drizzle-orm';
 import { db } from '@/db';
@@ -8,6 +8,7 @@ import { CACHE_TAGS } from '@/db/cache-tags';
 import { deletePostById } from '@/db/queries/posts';
 import { postImages } from '@/db/schema';
 import { deleteR2Objects } from '@/lib/r2';
+import { revalidatePostCaches } from '@/lib/revalidate-posts';
 
 type Result = { success: true } | { success: false; error: string };
 
@@ -38,10 +39,8 @@ export async function removePost(postId: number): Promise<Result> {
       return { success: false, error: '글을 찾을 수 없습니다' };
     }
 
-    revalidateTag(CACHE_TAGS.posts, 'max');
+    revalidatePostCaches();
     revalidateTag(CACHE_TAGS.comments, 'max');
-    revalidateTag(CACHE_TAGS.tags, 'max');
-    revalidatePath('/admin/posts');
 
     return { success: true };
   } catch {

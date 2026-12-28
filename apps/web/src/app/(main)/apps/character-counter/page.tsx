@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import { ContentContainer } from '@/components/layout/content-container';
 import { SITE_NAME } from '@/lib/constants';
+import { serializeJsonLd } from '@/lib/json-ld';
 import { CharacterCounter } from './_components/character-counter';
 
 const name = '글자 수 세기';
@@ -59,7 +60,7 @@ export default function CharacterCounterPage() {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify(breadcrumbs).replace(/</g, '\\u003c'),
+          __html: serializeJsonLd(breadcrumbs),
         }}
       />
 
