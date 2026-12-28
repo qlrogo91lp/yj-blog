@@ -14,7 +14,8 @@ import { StarterKit } from '@tiptap/starter-kit';
 import { describe, expect, it } from 'vitest';
 import { Gallery } from '@/app/admin/posts/new/_utils/gallery-extension';
 import { ImageBlock } from '@/app/admin/posts/new/_utils/image-extension';
-import { toSafePostHtml } from './sanitize-html';
+import nextConfig from '../../next.config';
+import { ContentTooComplexError, toSafePostHtml } from './sanitize-html';
 
 /** 결과를 실제 DOM으로 읽어, 문자열 모양이 아니라 브라우저가 보는 것을 검사한다. */
 function parse(html: string) {
@@ -234,5 +235,77 @@ describe('toSafePostHtml — 글에 필요한 것은 남긴다', () => {
     expect(editor.getJSON()).toEqual(json);
     expect(await toSafePostHtml(safe, 'html')).toBe(safe);
     editor.destroy();
+  });
+});
+
+describe('toSafePostHtml — 화면 밖으로 나가는 너비', () => {
+  it.each([
+    'min-width: 99999px',
+    'width: 2001px',
+    'min-width: 1e9px',
+    'min-width: 500vw',
+    'width: 101%',
+  ])('%s는 지운다', async (style) => {
+    expect(await toSafePostHtml(`<p style="${style}">글</p>`, 'html')).toBe(
+      '<p>글</p>'
+    );
+  });
+
+  it.each(['min-width: 75px', 'width: 2000px', 'width: 100%'])(
+    '%s는 남긴다',
+    async (style) => {
+      const html = `<p style="${style}">글</p>`;
+      expect(await toSafePostHtml(html, 'html')).toBe(html);
+    }
+  );
+});
+
+describe('toSafePostHtml — 유튜브 주소와 CSP', () => {
+  it.each([
+    [
+      'https://youtube.com/embed/a?start=3',
+      'https://www.youtube.com/embed/a?start=3',
+    ],
+    [
+      'https://youtube-nocookie.com/embed/a',
+      'https://www.youtube-nocookie.com/embed/a',
+    ],
+    ['https://www.youtube.com/embed/a', 'https://www.youtube.com/embed/a'],
+  ])('%s → %s', async (src, expected) => {
+    const html = await toSafePostHtml(
+      `<div data-youtube-video><iframe src="${src}"></iframe></div>`,
+      'html'
+    );
+    expect(parse(html).querySelector('iframe')?.getAttribute('src')).toBe(
+      expected
+    );
+
+    const csp = (await nextConfig.headers?.())?.[0].headers[0].value ?? '';
+    const frameSrc = csp
+      .split('; ')
+      .find((rule) => rule.startsWith('frame-src'));
+    expect(frameSrc?.split(' ')).toContain(new URL(expected).origin);
+  });
+});
+
+describe('toSafePostHtml — 크기 상한', () => {
+  const table = (columns: number, rows: number) =>
+    `|${'a|'.repeat(columns)}\n|${'-|'.repeat(columns)}\n${'|1|\n'.repeat(rows)}`;
+
+  it('100KB 글과 보통 표는 막지 않는다', async () => {
+    const post = `${'문단 **굵게** [링크](https://a.com)\n\n'.repeat(2500)}${table(10, 100)}`;
+    expect(new TextEncoder().encode(post).length).toBeGreaterThan(100_000);
+    expect(await toSafePostHtml(post, 'markdown')).toContain('<table>');
+  });
+
+  it.each([
+    ['짧은 행을 채우면 칸이 많아지는 표', table(1000, 1000)],
+    ['행이 많은 표', table(2, 6000)],
+    ['나눠 쓴 표', `${table(100, 30)}\n\n`.repeat(2)],
+    ['깊게 겹친 인용', '>'.repeat(5000)],
+  ])('%s는 거절한다', async (_name, markdown) => {
+    await expect(toSafePostHtml(markdown, 'markdown')).rejects.toThrow(
+      ContentTooComplexError
+    );
   });
 });
