@@ -210,3 +210,44 @@ export async function insertDraftImage({
 
   return result.rows.length > 0;
 }
+
+/**
+ * 초안에 쓸 수 있는 카테고리. 방금 만든 것도 보이도록 캐시를 쓰지 않는다.
+ */
+export async function selectBotCategories() {
+  return db
+    .select({
+      id: categories.id,
+      name: categories.name,
+      slug: categories.slug,
+      description: categories.description,
+    })
+    .from(categories)
+    .orderBy(categories.name);
+}
+
+/**
+ * 초안에 쓸 수 있는 시리즈. 캐시를 쓰지 않는다.
+ */
+export async function selectBotSeries() {
+  return db
+    .select({
+      id: series.id,
+      name: series.name,
+      slug: series.slug,
+      description: series.description,
+      status: series.status,
+    })
+    .from(series)
+    .orderBy(series.name);
+}
+
+/**
+ * 모든 태그(발행 전 태그 포함). 캐시를 쓰지 않는다.
+ */
+export async function selectBotTags(): Promise<TagSummary[]> {
+  return db
+    .select({ id: tags.id, name: tags.name, slug: tags.slug })
+    .from(tags)
+    .orderBy(tags.name);
+}
