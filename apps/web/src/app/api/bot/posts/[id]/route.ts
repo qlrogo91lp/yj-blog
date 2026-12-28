@@ -1,6 +1,5 @@
 import type { NextRequest } from 'next/server';
 import { selectBotPostById, updateDraft } from '@/db/queries/bot-posts';
-import { upsertTagsByName } from '@/db/queries/tags';
 import { revalidatePostCaches } from '@/lib/revalidate-posts';
 import { botDraftUpdateSchema } from '@/types/bot-post';
 import { assertDraft } from '../../_utils/assert-draft';
@@ -44,20 +43,13 @@ export async function PATCH(request: NextRequest, { params }: Props) {
       throw new BotApiError('invalid_request', '바꿀 항목이 없습니다');
     }
 
-    // 거절될 요청이 새 태그를 남기지 않도록 먼저 확인한다.
-    // 실제 덮어쓰기 방지는 아래 updateDraft의 조건이 맡는다.
-    await assertDraft(postId, version);
-    const tagRows = tags && (await upsertTagsByName(tags));
-
-    const draft = await updateDraft(
-      postId,
-      version,
-      values,
-      tagRows?.map((tag) => tag.id)
-    ).catch((error: unknown) => {
-      throw toBotApiError(error);
-    });
+    const draft = await updateDraft(postId, version, values, tags).catch(
+      (error: unknown) => {
+        throw toBotApiError(error);
+      }
+    );
     if (!draft) {
+      // 아무것도 저장되지 않았다. 까닭을 찾아 알맞은 오류로 답한다
       await assertDraft(postId, version);
       throw new BotApiError(
         'version_conflict',

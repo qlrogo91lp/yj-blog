@@ -1,6 +1,5 @@
 import type { NextRequest } from 'next/server';
 import { insertDraft, selectBotPosts } from '@/db/queries/bot-posts';
-import { upsertTagsByName } from '@/db/queries/tags';
 import { revalidatePostCaches } from '@/lib/revalidate-posts';
 import { botDraftCreateSchema, botPostListQuerySchema } from '@/types/bot-post';
 import { toBotApiError } from '../_utils/db-error';
@@ -38,11 +37,10 @@ export async function POST(request: NextRequest) {
       } = await parseJsonBody(request, botDraftCreateSchema);
 
       const safeContent = await toDraftContent(content, contentFormat);
-      const tagRows = await upsertTagsByName(tags);
 
       const draft = await insertDraft(
         { ...fields, ...safeContent },
-        tagRows.map((tag) => tag.id)
+        tags
       ).catch((error: unknown) => {
         throw toBotApiError(error);
       });

@@ -1,4 +1,4 @@
-import { and, count, desc, eq, inArray, notInArray, sql } from 'drizzle-orm';
+import { and, count, desc, eq, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import {
   categories,
@@ -8,7 +8,15 @@ import {
   series,
   tags,
 } from '@/db/schema';
+import { findConstraint } from '@/lib/db-error';
 import type { TagSummary } from '@/types';
+import {
+  type PostTagSelection,
+  insertPostWithTags,
+  postVersion,
+  updatePostWithTags,
+} from './post-with-tags';
+import { selectPostTagSelection } from './tags';
 
 /** 봇이 바꿀 수 있는 열. status와 publishedAt은 넣지 않는다. */
 type DraftValues = Pick<
@@ -24,14 +32,6 @@ type DraftValues = Pick<
   | 'seriesId'
 >;
 
-type SavedDraft = { id: number; slug: string; version: string };
-
-/**
- * 읽은 뒤 바뀌었는지 확인하는 값. updated_at을 마이크로초까지 문자열로 만든다.
- * JS Date는 밀리초까지라 DB 기본값(now())으로 만들어진 글과 비교가 어긋난다.
- */
-const version = sql<string>`to_char(${posts.updatedAt}, 'YYYY-MM-DD"T"HH24:MI:SS.US')`;
-
 const summaryColumns = {
   id: posts.id,
   title: posts.title,
@@ -41,7 +41,7 @@ const summaryColumns = {
   publishedAt: posts.publishedAt,
   createdAt: posts.createdAt,
   updatedAt: posts.updatedAt,
-  version: version.as('version'),
+  version: postVersion.as('version'),
 };
 
 /**
@@ -108,82 +108,65 @@ export async function selectBotPostById(id: number) {
   return post ?? null;
 }
 
+const tagRaceConstraints = [
+  'tags_name_unique',
+  'tags_slug_unique',
+  'post_tags_tag_id_tags_id_fk',
+];
+
 /**
- * 초안 생성. neon-http는 대화형 트랜잭션이 없으므로 글과 태그 연결을 한 문장으로 저장한다.
+ * 태그 이름을 번호로 바꿔 저장한다. 그 사이 같은 태그가 만들어지거나 지워지면
+ * 저장 문장이 통째로 실패하므로 태그를 다시 읽고 시도한다.
  */
-export async function insertDraft(
-  values: DraftValues,
-  tagIds: number[]
-): Promise<SavedDraft> {
-  const created = db
-    .insert(posts)
-    .values({ ...values, status: 'draft', publishedAt: null })
-    .returning({ id: posts.id, slug: posts.slug, version });
+async function saveWithTagNames<T>(
+  names: string[],
+  save: (selection: PostTagSelection) => Promise<T>
+): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await save(await selectPostTagSelection(names));
+    } catch (error) {
+      const constraint = findConstraint(error);
+      const isTagRace =
+        constraint !== null && tagRaceConstraints.includes(constraint);
+      if (!isTagRace || attempt === 3) throw error;
+    }
+  }
+}
 
-  const result = await db.execute<SavedDraft>(sql`
-    with created(id, slug, version) as ${created},
-    linked as (
-      insert into ${postTags} (post_id, tag_id)
-      select created.id, ${tags.id} from created cross join ${tags}
-      where ${inArray(tags.id, tagIds)}
+/** 초안을 만든다. 저장에 실패하면 새 태그도 남지 않는다. */
+export async function insertDraft(values: DraftValues, tagNames: string[]) {
+  return saveWithTagNames(tagNames, (selection) =>
+    insertPostWithTags(
+      { ...values, status: 'draft', publishedAt: null },
+      selection
     )
-    select id, slug, version from created
-  `);
-
-  return result.rows[0];
+  );
 }
 
 /**
  * 읽은 버전 그대로인 초안만 고친다. 확인과 저장(글·태그)이 한 문장이라 그 사이에
  * 관리자 저장이나 발행이 끼어들 수 없다. 조건에 맞지 않으면 아무것도 바꾸지 않고 null.
  *
- * tagIds가 undefined면 태그를 그대로 둔다.
+ * tagNames가 undefined면 태그를 그대로 둔다.
  */
 export async function updateDraft(
   id: number,
   expectedVersion: string,
   values: Partial<DraftValues>,
-  tagIds?: number[]
-): Promise<SavedDraft | null> {
-  const now = new Date().toISOString();
-  const updated = db
-    .update(posts)
-    .set({
-      ...values,
-      // 같은 밀리초에 두 번 저장돼도 버전이 겹치지 않게 이전 값보다 항상 크게 한다
-      updatedAt: sql`greatest(${now}::timestamp, ${posts.updatedAt} + interval '1 millisecond')`,
-    })
-    .where(
-      and(
-        eq(posts.id, id),
-        eq(posts.status, 'draft'),
-        eq(version, expectedVersion)
-      )
-    )
-    .returning({ id: posts.id, slug: posts.slug, version });
+  tagNames?: string[]
+) {
+  const where = and(
+    eq(posts.id, id),
+    eq(posts.status, 'draft'),
+    eq(postVersion, expectedVersion)
+  );
 
-  const syncTags =
-    tagIds === undefined
-      ? sql``
-      : sql`,
-    unlinked as (
-      delete from ${postTags}
-      where ${postTags.postId} in (select id from updated)
-        and ${notInArray(postTags.tagId, tagIds)}
-    ),
-    linked as (
-      insert into ${postTags} (post_id, tag_id)
-      select updated.id, ${tags.id} from updated cross join ${tags}
-      where ${inArray(tags.id, tagIds)}
-      on conflict do nothing
-    )`;
-
-  const result = await db.execute<SavedDraft>(sql`
-    with updated(id, slug, version) as ${updated}${syncTags}
-    select id, slug, version from updated
-  `);
-
-  return result.rows[0] ?? null;
+  return tagNames === undefined
+    ? updatePostWithTags(where, values)
+    : saveWithTagNames(tagNames, (selection) =>
+        updatePostWithTags(where, values, selection)
+      );
 }
 
 /**

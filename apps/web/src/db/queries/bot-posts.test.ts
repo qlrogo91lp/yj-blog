@@ -1,7 +1,7 @@
-import { eq, sql } from 'drizzle-orm';
+import { type SQL, eq, sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '@/db';
-import { postImages, postTags, posts, tags } from '@/db/schema';
+import { postImages, posts, tags } from '@/db/schema';
 import {
   insertDraft,
   insertDraftImage,
@@ -9,7 +9,6 @@ import {
   selectBotPosts,
   updateDraft,
 } from './bot-posts';
-import { upsertTagsByName } from './tags';
 
 vi.mock('next/cache', () => ({ unstable_cache: (fn: unknown) => fn }));
 
@@ -38,11 +37,10 @@ beforeEach(async () => {
 
 describe('insertDraft', () => {
   it('글과 태그를 함께 저장하고 읽을 때와 같은 버전을 돌려준다', async () => {
-    const tagRows = await upsertTagsByName(['React', '회고']);
-    const created = await insertDraft(
-      { ...draft, excerpt: '요약' },
-      tagRows.map((tag) => tag.id)
-    );
+    const created = await insertDraft({ ...draft, excerpt: '요약' }, [
+      'React',
+      '회고',
+    ]);
 
     const post = await read(created.id);
     expect(post).toMatchObject({
@@ -98,25 +96,23 @@ describe('updateDraft', () => {
   });
 
   it('읽은 뒤 관리자가 저장했으면 글과 태그를 모두 그대로 둔다', async () => {
-    const [mine, theirs] = await upsertTagsByName(['A', 'B']);
-    const { id, version } = await insertDraft(draft, [mine.id]);
+    const { id, version } = await insertDraft(draft, ['A']);
     await db
       .update(posts)
       .set({ title: '윤재가 고친 제목', updatedAt: new Date(Date.now() + 5) })
       .where(eq(posts.id, id));
 
     expect(
-      await updateDraft(id, version, { title: '봇 제목' }, [theirs.id])
+      await updateDraft(id, version, { title: '봇 제목' }, ['B'])
     ).toBeNull();
 
     const post = await read(id);
     expect(post.title).toBe('윤재가 고친 제목');
-    expect(post.tags.map((tag) => tag.id)).toEqual([mine.id]);
+    expect(post.tags.map((tag) => tag.name)).toEqual(['A']);
   });
 
   it('버전이 같아도 발행된 글은 고치지 않는다', async () => {
-    const [tag] = await upsertTagsByName(['A']);
-    const { id, version } = await insertDraft(draft, [tag.id]);
+    const { id, version } = await insertDraft(draft, ['A']);
     await db.update(posts).set({ status: 'published' }).where(eq(posts.id, id));
 
     expect(await updateDraft(id, version, { title: 'x' }, [])).toBeNull();
@@ -148,11 +144,10 @@ describe('updateDraft', () => {
   });
 
   it('태그를 주면 바꾸고, 빈 목록이면 모두 떼고, 주지 않으면 그대로 둔다', async () => {
-    const [a, b, c] = await upsertTagsByName(['A', 'B', 'C']);
-    const created = await insertDraft(draft, [a.id, b.id]);
+    const created = await insertDraft(draft, ['A', 'B']);
     const { id } = created;
 
-    const second = await updateDraft(id, created.version, {}, [b.id, c.id]);
+    const second = await updateDraft(id, created.version, {}, ['B', 'C']);
     expect((await read(id)).tags.map((t) => t.name)).toEqual(['B', 'C']);
 
     const third = await updateDraft(id, second!.version, { title: '제목' });
@@ -163,9 +158,8 @@ describe('updateDraft', () => {
   });
 
   it('다른 글의 태그는 건드리지 않는다', async () => {
-    const [a] = await upsertTagsByName(['A']);
-    const one = await insertDraft(draft, [a.id]);
-    const two = await insertDraft({ ...draft, slug: 'two' }, [a.id]);
+    const one = await insertDraft(draft, ['A']);
+    const two = await insertDraft({ ...draft, slug: 'two' }, ['A']);
 
     await updateDraft(one.id, one.version, {}, []);
 
@@ -213,37 +207,63 @@ describe('insertDraftImage', () => {
   });
 });
 
-describe('upsertTagsByName', () => {
+describe('태그 이름', () => {
+  const save = async (slug: string, names: string[]) => {
+    const { id } = await insertDraft({ ...draft, slug }, names);
+    return (await read(id)).tags;
+  };
+
   it('대소문자만 다른 이름은 기존 태그를 쓴다', async () => {
-    const [created] = await upsertTagsByName(['React']);
-    expect(await upsertTagsByName(['react', 'REACT'])).toEqual([created]);
+    const first = await save('one', ['React']);
+    expect(await save('two', ['react', 'REACT'])).toEqual(first);
   });
 
   it('slug가 같아지는 이름도 서로 다른 태그로 만든다', async () => {
-    const result = await upsertTagsByName([
-      'C',
-      'C++',
-      'C#',
-      'React',
-      'React 훅',
-    ]);
+    await save('one', ['C']);
+    const result = await save('two', ['C', 'C++', 'C#', 'React', 'React 훅']);
     expect(result).toHaveLength(5);
     expect(new Set(result.map((tag) => tag.slug)).size).toBe(5);
   });
 
   it('한글 이름 여러 개를 한 번에 만든다', async () => {
-    const result = await upsertTagsByName(['회고', '일상', '여행']);
+    const result = await save('one', ['회고', '일상', 'tag']);
     expect(result).toHaveLength(3);
     for (const tag of result) expect(tag.slug).toMatch(/^tag-[0-9a-f]{8}$/);
   });
 
   it('50자 이름도 slug 길이 제한을 넘지 않는다', async () => {
-    const [first] = await upsertTagsByName(['a'.repeat(50)]);
-    const [second] = await upsertTagsByName([`${'a'.repeat(49)}+`]);
-    expect(first.id).not.toBe(second.id);
+    await save('one', ['a'.repeat(50)]);
+    const [second] = await save('two', [`${'a'.repeat(49)}+`]);
+    expect(second.name).toBe(`${'a'.repeat(49)}+`);
   });
-});
 
-it('연결 표에 남는 행이 없다', async () => {
-  expect(await db.select().from(postTags)).toEqual([]);
+  it.each(['슬러그가 겹치면', '버전이 다르면'])(
+    '%s 새 태그도 남지 않는다',
+    async (reason) => {
+      const { id } = await insertDraft(draft, []);
+
+      if (reason === '버전이 다르면') {
+        expect(await updateDraft(id, 'old', {}, ['새 태그'])).toBeNull();
+      } else {
+        await expect(insertDraft(draft, ['새 태그'])).rejects.toThrow();
+      }
+      expect(await db.select().from(tags)).toEqual([]);
+    }
+  );
+
+  it('태그를 읽고 저장하는 사이 같은 태그가 만들어지면 다시 시도해 그 태그를 쓴다', async () => {
+    const execute = db.execute.bind(db);
+    const spy = vi.spyOn(db, 'execute').mockImplementationOnce((async (
+      query: SQL
+    ) => {
+      await db.insert(tags).values({ name: 'React', slug: 'react' });
+      return execute(query);
+    }) as never);
+
+    const result = await save('one', ['react']);
+
+    expect(spy).toHaveBeenCalledTimes(2);
+    expect(result.map((tag) => tag.name)).toEqual(['React']);
+    spy.mockRestore();
+  });
 });

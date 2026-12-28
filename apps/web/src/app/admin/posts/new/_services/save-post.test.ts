@@ -1,6 +1,10 @@
 import { revalidateTag } from 'next/cache';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '@/db';
+import {
+  insertPostWithTags,
+  updatePostWithTags,
+} from '@/db/queries/post-with-tags';
 import { postImages, posts } from '@/db/schema';
 import { deleteR2Objects } from '@/lib/r2';
 import { savePost } from './save-post';
@@ -68,23 +72,20 @@ const deleteChain = {
   }),
 };
 
+vi.mock('@/db/queries/post-with-tags', () => ({
+  updatePostWithTags: vi.fn(async (_where, values) => {
+    updateSetArgs.push(values);
+    return { id: 42 };
+  }),
+  insertPostWithTags: vi.fn(async (values) => {
+    insertPostsValuesArgs.push(values);
+    return insertPostsReturning[0];
+  }),
+}));
+
 vi.mock('@/db', () => ({
   db: {
     select: vi.fn(() => selectChain),
-    update: vi.fn(() => ({
-      set: vi.fn((data: Record<string, unknown>) => {
-        updateSetArgs.push(data);
-        return { where: vi.fn(() => Promise.resolve(undefined)) };
-      }),
-    })),
-    insert: vi.fn(() => ({
-      values: vi.fn((data: unknown) => {
-        insertPostsValuesArgs.push(data as Record<string, unknown>);
-        return {
-          returning: vi.fn(() => Promise.resolve(insertPostsReturning)),
-        };
-      }),
-    })),
     delete: vi.fn((table: unknown) => {
       deleteTableArgs.push(table);
       return deleteChain;
@@ -105,8 +106,8 @@ const baseInput = {
 describe('savePost — publishedAt 결정 로직', () => {
   beforeEach(() => {
     vi.mocked(db.select).mockClear();
-    vi.mocked(db.update).mockClear();
-    vi.mocked(db.insert).mockClear();
+    vi.mocked(updatePostWithTags).mockClear();
+    vi.mocked(insertPostWithTags).mockClear();
     vi.mocked(db.delete).mockClear();
     vi.mocked(deleteR2Objects).mockClear();
     updateSetArgs.length = 0;
@@ -173,13 +174,13 @@ describe('savePost — publishedAt 결정 로직', () => {
     }
   });
 
-  it('UPDATE 대상 postId가 DB에 없으면 실패를 반환하고 db.update를 호출하지 않는다', async () => {
+  it('UPDATE 대상 postId가 DB에 없으면 실패를 반환하고 updatePostWithTags를 호출하지 않는다', async () => {
     selectResult = [];
 
     const result = await savePost({ ...baseInput, status: 'published' });
 
     expect(result).toEqual({ success: false, error: '글을 찾을 수 없습니다' });
-    expect(db.update).not.toHaveBeenCalled();
+    expect(updatePostWithTags).not.toHaveBeenCalled();
     expect(updateSetArgs).toHaveLength(0);
   });
 
@@ -200,8 +201,8 @@ describe('savePost — publishedAt 결정 로직', () => {
 describe('savePost — contentFormat은 항상 html로 저장된다', () => {
   beforeEach(() => {
     vi.mocked(db.select).mockClear();
-    vi.mocked(db.update).mockClear();
-    vi.mocked(db.insert).mockClear();
+    vi.mocked(updatePostWithTags).mockClear();
+    vi.mocked(insertPostWithTags).mockClear();
     vi.mocked(db.delete).mockClear();
     vi.mocked(deleteR2Objects).mockClear();
     updateSetArgs.length = 0;
@@ -260,8 +261,8 @@ describe('savePost — 저장 시점 고아 이미지 정리 (cleanupOrphanImage
 
   beforeEach(() => {
     vi.mocked(db.select).mockClear();
-    vi.mocked(db.update).mockClear();
-    vi.mocked(db.insert).mockClear();
+    vi.mocked(updatePostWithTags).mockClear();
+    vi.mocked(insertPostWithTags).mockClear();
     vi.mocked(db.delete).mockClear();
     vi.mocked(deleteR2Objects).mockClear();
     updateSetArgs.length = 0;

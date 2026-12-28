@@ -3,7 +3,11 @@
 import { auth } from '@clerk/nextjs/server';
 import { eq, inArray } from 'drizzle-orm';
 import { db } from '@/db';
-import { postImages, postTags, posts } from '@/db/schema';
+import {
+  insertPostWithTags,
+  updatePostWithTags,
+} from '@/db/queries/post-with-tags';
+import { postImages, posts } from '@/db/schema';
 import { deleteR2Objects, r2PublicUrl } from '@/lib/r2';
 import { revalidatePostCaches } from '@/lib/revalidate-posts';
 import { postFormSchema } from '@/types/post';
@@ -85,11 +89,16 @@ export async function savePost(input: SavePostInput): Promise<SavePostResult> {
         seriesId,
         status,
         publishedAt,
-        updatedAt: new Date(),
       };
 
-      await db.update(posts).set(updateData).where(eq(posts.id, input.postId));
-      await syncPostTags(input.postId, tagIds);
+      const saved = await updatePostWithTags(
+        eq(posts.id, input.postId),
+        updateData,
+        { tagIds }
+      );
+      if (!saved) {
+        return { success: false, error: '글을 찾을 수 없습니다' };
+      }
       await cleanupOrphanImages(
         input.postId,
         content,
@@ -101,9 +110,8 @@ export async function savePost(input: SavePostInput): Promise<SavePostResult> {
     } else {
       // INSERT
       const publishedAt = status === 'published' ? new Date() : null;
-      const [newPost] = await db
-        .insert(posts)
-        .values({
+      const newPost = await insertPostWithTags(
+        {
           title,
           slug,
           content,
@@ -115,10 +123,10 @@ export async function savePost(input: SavePostInput): Promise<SavePostResult> {
           seriesId,
           status,
           publishedAt,
-        })
-        .returning({ id: posts.id });
+        },
+        { tagIds }
+      );
 
-      await syncPostTags(newPost.id, tagIds);
       await cleanupOrphanImages(
         newPost.id,
         content,
@@ -133,15 +141,6 @@ export async function savePost(input: SavePostInput): Promise<SavePostResult> {
       return { success: false, error: '이미 사용 중인 slug입니다' };
     }
     return { success: false, error: '저장에 실패했습니다' };
-  }
-}
-
-async function syncPostTags(postId: number, tagIds: number[]) {
-  await db.delete(postTags).where(eq(postTags.postId, postId));
-  if (tagIds.length > 0) {
-    await db
-      .insert(postTags)
-      .values(tagIds.map((tagId) => ({ postId, tagId })));
   }
 }
 
