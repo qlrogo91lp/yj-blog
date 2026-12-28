@@ -72,7 +72,8 @@ const deleteChain = {
   }),
 };
 
-vi.mock('@/db/queries/post-with-tags', () => ({
+vi.mock('@/db/queries/post-with-tags', async () => ({
+  postVersion: (await import('drizzle-orm')).sql`version`,
   updatePostWithTags: vi.fn(async (_where, values) => {
     updateSetArgs.push(values);
     return { id: 42 };

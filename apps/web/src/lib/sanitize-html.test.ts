@@ -298,10 +298,16 @@ describe('toSafePostHtml — 크기 상한', () => {
     expect(await toSafePostHtml(post, 'markdown')).toContain('<table>');
   });
 
+  it('`|`가 상한만큼 있는 글은 받는다', async () => {
+    const html = await toSafePostHtml('| '.repeat(10_000), 'markdown');
+    expect(html.split('|')).toHaveLength(10_001);
+  });
+
   it.each([
     ['짧은 행을 채우면 칸이 많아지는 표', table(1000, 1000)],
     ['행이 많은 표', table(2, 6000)],
     ['나눠 쓴 표', `${table(100, 30)}\n\n`.repeat(2)],
+    ['표가 아닌 곳에 `|`가 너무 많은 글', '| '.repeat(10_001)],
     ['깊게 겹친 인용', '>'.repeat(5000)],
   ])('%s는 거절한다', async (_name, markdown) => {
     await expect(toSafePostHtml(markdown, 'markdown')).rejects.toThrow(

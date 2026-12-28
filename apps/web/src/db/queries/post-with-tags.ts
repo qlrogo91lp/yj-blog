@@ -2,11 +2,11 @@ import { type SQL, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { postTags, posts, tags } from '@/db/schema';
 
-/** 글에 붙일 태그. 새 태그는 글이 저장될 때만 함께 만들어진다. */
-export type PostTagSelection = {
-  tagIds: number[];
-  newTags?: { name: string; slug: string }[];
-};
+/**
+ * 글에 붙일 태그를 고른 순서대로 담는다. 숫자는 기존 태그 번호이고,
+ * 새 태그는 글이 저장될 때만 함께 만들어진다.
+ */
+export type PostTagSelection = (number | { name: string; slug: string })[];
 
 type PostValues = typeof posts.$inferInsert;
 type SavedPost = { id: number; slug: string; version: string };
@@ -31,6 +31,9 @@ function rowsOrEmpty(rows: SQL[], empty: SQL): SQL {
  *
  * neon-http는 대화형 트랜잭션이 없다. 나눠 실행하면 그 사이에 읽은 쪽이 새 글과 옛 태그를
  * 함께 받는다. 저장된 글이 없거나 문장이 실패하면 태그도 만들어지거나 바뀌지 않는다.
+ *
+ * 태그 연결은 모두 떼고 고른 순서대로 다시 넣는다. 다만 post_tags에 순서 열이 없어
+ * 읽는 순서까지 보장되지는 않는다.
  */
 async function savePostWithTags(
   save: SQL,
@@ -39,36 +42,50 @@ async function savePostWithTags(
   let syncTags = sql``;
 
   if (selection) {
-    const { tagIds, newTags = [] } = selection;
-    const newTagRows = rowsOrEmpty(
-      newTags.map(({ name, slug }) => sql`(${name}::text, ${slug}::text)`),
-      sql`select null::text, null::text`
-    );
-    const tagIdRows = rowsOrEmpty(
-      tagIds.map((id) => sql`(${id}::integer)`),
-      sql`select null::integer`
-    );
+    const newTagRows: SQL[] = [];
+    const tagIdRows: SQL[] = [];
+    [...new Set(selection)].forEach((tag, position) => {
+      if (typeof tag === 'number') {
+        tagIdRows.push(sql`(${position}::integer, ${tag}::integer)`);
+      } else {
+        newTagRows.push(
+          sql`(${position}::integer, ${tag.name}::text, ${tag.slug}::text)`
+        );
+      }
+    });
 
     syncTags = sql`,
-    new_tags(name, slug) as (${newTagRows}),
+    new_tags(position, name, slug) as (${rowsOrEmpty(
+      newTagRows,
+      sql`select null::integer, null::text, null::text`
+    )}),
     created_tags as (
       insert into ${tags} (name, slug)
       select new_tags.name, new_tags.slug from saved cross join new_tags
-      returning id
+      returning id, name
     ),
-    existing_tags(id) as (${tagIdRows}),
+    existing_tags(position, id) as (${rowsOrEmpty(
+      tagIdRows,
+      sql`select null::integer, null::integer`
+    )}),
     wanted_tags as (
-      select id from existing_tags union select id from created_tags
+      select position, id from existing_tags
+      union all
+      select new_tags.position, created_tags.id
+      from created_tags join new_tags on new_tags.name = created_tags.name
     ),
     unlinked as (
       delete from ${postTags}
       where ${postTags.postId} in (select id from saved)
-        and ${postTags.tagId} not in (select id from wanted_tags)
+      returning tag_id
     ),
     linked as (
       insert into ${postTags} (post_id, tag_id)
-      select saved.id, wanted_tags.id from saved cross join wanted_tags
-      on conflict do nothing
+      select saved.id, wanted_tags.id
+      from saved cross join wanted_tags
+      -- 옛 연결을 모두 지운 뒤에 넣도록 unlinked를 먼저 끝까지 읽는다
+      cross join (select count(*) from unlinked) as removed
+      order by wanted_tags.position
     )`;
   }
 
