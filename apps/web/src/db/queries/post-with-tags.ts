@@ -1,0 +1,117 @@
+import { type SQL, sql } from 'drizzle-orm';
+import { db } from '@/db';
+import { postTags, posts, tags } from '@/db/schema';
+
+/** 글에 붙일 태그. 새 태그는 글이 저장될 때만 함께 만들어진다. */
+export type PostTagSelection = {
+  tagIds: number[];
+  newTags?: { name: string; slug: string }[];
+};
+
+type PostValues = typeof posts.$inferInsert;
+type SavedPost = { id: number; slug: string; version: string };
+
+/**
+ * 읽은 뒤 바뀌었는지 확인하는 값. updated_at을 마이크로초까지 문자열로 만든다.
+ * JS Date는 밀리초까지라 DB 기본값(now())으로 만들어진 글과 비교가 어긋난다.
+ */
+export const postVersion = sql<string>`to_char(${posts.updatedAt}, 'YYYY-MM-DD"T"HH24:MI:SS.US')`;
+
+const savedColumns = { id: posts.id, slug: posts.slug, version: postVersion };
+
+/** 값이 없으면 빈 목록이 되는 한 열·두 열짜리 테이블 식. */
+function rowsOrEmpty(rows: SQL[], empty: SQL): SQL {
+  return rows.length > 0
+    ? sql`values ${sql.join(rows, sql`, `)}`
+    : sql`${empty} where false`;
+}
+
+/**
+ * 글 저장과 태그 연결을 한 문장으로 실행한다.
+ *
+ * neon-http는 대화형 트랜잭션이 없다. 나눠 실행하면 그 사이에 읽은 쪽이 새 글과 옛 태그를
+ * 함께 받는다. 저장된 글이 없거나 문장이 실패하면 태그도 만들어지거나 바뀌지 않는다.
+ */
+async function savePostWithTags(
+  save: SQL,
+  selection?: PostTagSelection
+): Promise<SavedPost | null> {
+  let syncTags = sql``;
+
+  if (selection) {
+    const { tagIds, newTags = [] } = selection;
+    const newTagRows = rowsOrEmpty(
+      newTags.map(({ name, slug }) => sql`(${name}::text, ${slug}::text)`),
+      sql`select null::text, null::text`
+    );
+    const tagIdRows = rowsOrEmpty(
+      tagIds.map((id) => sql`(${id}::integer)`),
+      sql`select null::integer`
+    );
+
+    syncTags = sql`,
+    new_tags(name, slug) as (${newTagRows}),
+    created_tags as (
+      insert into ${tags} (name, slug)
+      select new_tags.name, new_tags.slug from saved cross join new_tags
+      returning id
+    ),
+    existing_tags(id) as (${tagIdRows}),
+    wanted_tags as (
+      select id from existing_tags union select id from created_tags
+    ),
+    unlinked as (
+      delete from ${postTags}
+      where ${postTags.postId} in (select id from saved)
+        and ${postTags.tagId} not in (select id from wanted_tags)
+    ),
+    linked as (
+      insert into ${postTags} (post_id, tag_id)
+      select saved.id, wanted_tags.id from saved cross join wanted_tags
+      on conflict do nothing
+    )`;
+  }
+
+  const result = await db.execute<SavedPost>(sql`
+    with saved(id, slug, version) as ${save}${syncTags}
+    select id, slug, version from saved
+  `);
+
+  return result.rows[0] ?? null;
+}
+
+/** 글을 만들고 태그를 붙인다. */
+export async function insertPostWithTags(
+  values: PostValues,
+  selection: PostTagSelection
+): Promise<SavedPost> {
+  const saved = await savePostWithTags(
+    sql`${db.insert(posts).values(values).returning(savedColumns)}`,
+    selection
+  );
+  if (!saved) throw new Error('저장된 글이 없습니다');
+  return saved;
+}
+
+/**
+ * 조건에 맞는 글을 고치고 태그를 통째로 바꾼다. 조건에 맞는 글이 없으면 null.
+ * selection이 없으면 태그를 그대로 둔다.
+ */
+export async function updatePostWithTags(
+  where: SQL | undefined,
+  values: Partial<PostValues>,
+  selection?: PostTagSelection
+): Promise<SavedPost | null> {
+  const now = new Date().toISOString();
+  const update = db
+    .update(posts)
+    .set({
+      ...values,
+      // 같은 밀리초에 두 번 저장돼도 버전이 겹치지 않게 이전 값보다 항상 크게 한다
+      updatedAt: sql`greatest(${now}::timestamp, ${posts.updatedAt} + interval '1 millisecond')`,
+    })
+    .where(where)
+    .returning(savedColumns);
+
+  return savePostWithTags(sql`${update}`, selection);
+}

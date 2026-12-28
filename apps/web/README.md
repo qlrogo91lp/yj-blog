@@ -30,6 +30,90 @@ Next.js 16 기반 개인 블로그. App Router + Drizzle ORM + Neon PostgreSQL +
 | `NEXT_PUBLIC_BASE_URL`              | sitemap/robots 기준 URL                   | -    |
 | `RESEND_API_KEY`                    | Resend 이메일 전송 API 키                 | -    |
 | `DISCORD_WEBHOOK_URL`               | Discord 댓글 알림 Webhook URL             | -    |
+| `BLOG_BOT_API_KEY`                  | 봇 초안 API(`/api/bot`) 전용 비밀 키      | -    |
+
+## 봇 초안 API
+
+Writer 봇이 글을 **초안으로** 넣는 API다. 발행과 삭제는 없다. 발행은 관리자 화면에서 직접 한다.
+
+### 인증
+
+모든 요청에 `Authorization: Bearer <BLOG_BOT_API_KEY>` 헤더를 보낸다. 키는 `openssl rand -base64 32`로 만들어 환경 변수에 넣는다. 키가 없거나 32자보다 짧은 환경에서는 모든 요청을 거절한다.
+
+### 경로
+
+| 요청                             | 하는 일                                                           | 성공 응답                           |
+| -------------------------------- | ----------------------------------------------------------------- | ----------------------------------- |
+| `GET /api/bot/posts`             | 글 목록. `status`(`draft`·`published`), `page`, `limit`(최대 100) | `200 { items, total, page, limit }` |
+| `POST /api/bot/posts`            | 초안 만들기                                                       | `201 { post }`                      |
+| `GET /api/bot/posts/:id`         | 초안 또는 발행된 글의 현재 내용과 `version`                       | `200 { post }`                      |
+| `PATCH /api/bot/posts/:id`       | 초안 고치기. 보낸 항목만 바꾼다                                   | `200 { post }`                      |
+| `POST /api/bot/posts/:id/images` | 초안에 사진 올리기. `multipart/form-data`의 `file`, `type`        | `201 { image: { url, type } }`      |
+| `GET /api/bot/categories`        | 카테고리 목록                                                     | `200 { categories }`                |
+| `GET /api/bot/tags`              | 태그 목록                                                         | `200 { tags }`                      |
+| `GET /api/bot/series`            | 시리즈 목록                                                       | `200 { series }`                    |
+
+만들기와 고치기의 응답 `post`는 `{ id, slug, status, version, editUrl }`이다. `editUrl`은 관리자 편집 화면 주소다.
+
+### 초안 항목
+
+| 항목            | 만들기 | 설명                                                                          |
+| --------------- | ------ | ----------------------------------------------------------------------------- |
+| `title`         | 필수   | 200자까지                                                                     |
+| `slug`          | 필수   | 영소문자, 숫자, 한글, 하이픈. 200자까지                                       |
+| `content`       | 필수   | 본문. 안전하지 않은 내용을 지운 HTML로 바꿔 저장한다                          |
+| `contentFormat` | 필수   | 보내는 본문의 형식. `markdown` 또는 `html`. 고칠 때도 `content`와 함께 보낸다 |
+| `excerpt`       | -      | 요약. 500자까지                                                               |
+| `metaTitle`     | -      | SEO 제목. 100자까지                                                           |
+| `categoryId`    | -      | 카테고리 번호 또는 `null`                                                     |
+| `seriesId`      | -      | 시리즈 번호 또는 `null`                                                       |
+| `tags`          | -      | 태그 이름 목록. 대소문자를 무시하고 찾고, 없으면 만든다. 보내면 통째로 바뀐다 |
+| `thumbnailUrl`  | -      | 사진 올리기가 돌려준 주소 또는 `null`                                         |
+| `version`       | -      | 고칠 때 필수. 마지막으로 읽거나 저장할 때 받은 값을 그대로 보낸다             |
+
+`status`는 보내도 무시하고 항상 초안으로 저장한다.
+
+```bash
+curl -X POST https://yjlogs.com/api/bot/posts \
+  -H "Authorization: Bearer $BLOG_BOT_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"title":"제목","slug":"my-post","content":"## 소제목","contentFormat":"markdown","tags":["React"]}'
+
+curl -X POST https://yjlogs.com/api/bot/posts/42/images \
+  -H "Authorization: Bearer $BLOG_BOT_API_KEY" \
+  -F "file=@photo.jpg" -F "type=content"
+```
+
+### 사진
+
+- JPEG, PNG, WebP, GIF, AVIF만 받는다. 형식은 파일 내용으로 확인한다. SVG는 받지 않는다.
+- 사진은 4MB, 요청 전체는 4.5MB까지다. Vercel이 4.5MB를 넘는 요청을 먼저 막으면 JSON 대신 `413 FUNCTION_PAYLOAD_TOO_LARGE`가 온다. 상태 코드 413으로 판단한다.
+- 초안을 만들고 → 사진을 올리고 → 받은 `url`을 본문이나 `thumbnailUrl`에 넣어 고친다. 사진을 올려도 `version`은 바뀌지 않는다.
+- 관리자 화면에서 저장하면 본문과 썸네일에 쓰이지 않은 사진은 지워진다. 올린 사진은 바로 본문에 넣는다.
+
+### 본문에 남는 것
+
+허용 목록(`src/lib/sanitize-html.ts`)에 있는 태그와 속성만 남긴다. 스크립트, 이벤트 속성, `javascript:` 링크, 유튜브가 아닌 iframe은 지운다. 편집기의 이미지 크기·정렬·캡션, 갤러리(`div[data-gallery]`), 유튜브(`::youtube[영상ID]`), 표, 글자색은 그대로 남는다. 편집기에 새 블록을 추가하면 이 목록에도 추가한다.
+
+- 본문은 150,000자까지, Markdown 표는 모두 합쳐 5,000칸까지 받는다. 짧은 행도 머리글 칸 수만큼 센다.
+- **편집기가 모르는 형식은 쓰지 않는다:** h4~h6, 체크 목록(`- [ ]`), 접기(`details`), 위·아래 첨자(`sup`, `sub`. 각주 포함), `kbd`. 저장은 되지만 관리자 편집기에서 열어 저장하면 일반 글자로 바뀌거나 사라진다.
+
+### 오류
+
+`{ "error": { "code", "message" } }` 형태다.
+
+| 상태 | `code`                                                      | 뜻                                     |
+| ---- | ----------------------------------------------------------- | -------------------------------------- |
+| 400  | `invalid_request`, `category_not_found`, `series_not_found` | 입력이 잘못됐거나 없는 카테고리·시리즈 |
+| 401  | `missing_api_key`, `invalid_api_key`                        | 키가 없거나 틀림                       |
+| 404  | `post_not_found`                                            | 없는 글                                |
+| 409  | `post_published`                                            | 발행된 글이라 바꿀 수 없음             |
+| 409  | `version_conflict`                                          | 읽은 뒤 글이 바뀜. 다시 읽고 고친다    |
+| 409  | `slug_conflict`                                             | 이미 쓰는 slug                         |
+| 413  | `payload_too_large`                                         | 사진이나 요청이 너무 큼                |
+| 415  | `unsupported_image_type`                                    | 받지 않는 사진 형식                    |
+| 500  | `internal_error`                                            | 처리 중 오류                           |
+| 503  | `api_key_not_configured`                                    | 이 환경에 키가 없거나 32자보다 짧음    |
 
 ## 브랜치 전략
 

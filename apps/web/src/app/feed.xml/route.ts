@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { selectPosts } from '@/db/queries/posts';
 import { getBlogSettings } from '@/db/queries/settings';
 import { SITE_DESCRIPTION, SITE_NAME } from '@/lib/constants';
+import { escapeXml } from '@/lib/escape-xml';
 
 export async function GET() {
   const [{ items }, settings] = await Promise.all([
@@ -18,19 +19,19 @@ export async function GET() {
 
   const items_xml = items
     .map((post) => {
-      const link = `${siteUrl}/posts/${post.slug}`;
+      const link = escapeXml(`${siteUrl}/posts/${post.slug}`);
       const pubDate = post.publishedAt
         ? new Date(post.publishedAt).toUTCString()
         : new Date(post.createdAt).toUTCString();
 
       return `
     <item>
-      <title><![CDATA[${post.title}]]></title>
+      <title>${escapeXml(post.title)}</title>
       <link>${link}</link>
       <guid isPermaLink="true">${link}</guid>
       <pubDate>${pubDate}</pubDate>
-      ${post.excerpt ? `<description><![CDATA[${post.excerpt}]]></description>` : ''}
-      ${post.category ? `<category><![CDATA[${post.category.name}]]></category>` : ''}
+      ${post.excerpt ? `<description>${escapeXml(post.excerpt)}</description>` : ''}
+      ${post.category ? `<category>${escapeXml(post.category.name)}</category>` : ''}
     </item>`;
     })
     .join('');
@@ -38,11 +39,11 @@ export async function GET() {
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
   <channel>
-    <title><![CDATA[${title}]]></title>
-    <link>${siteUrl}</link>
-    <description><![CDATA[${description}]]></description>
+    <title>${escapeXml(title)}</title>
+    <link>${escapeXml(siteUrl)}</link>
+    <description>${escapeXml(description)}</description>
     <language>ko</language>
-    <atom:link href="${siteUrl}/feed.xml" rel="self" type="application/rss+xml" />
+    <atom:link href="${escapeXml(siteUrl)}/feed.xml" rel="self" type="application/rss+xml" />
     ${items_xml}
   </channel>
 </rss>`;

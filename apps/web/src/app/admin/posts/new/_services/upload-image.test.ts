@@ -69,7 +69,7 @@ describe('uploadImage', () => {
     await uploadImage(buildFormData(), 42, 'thumbnail');
 
     expect(putObjectArgs[0].Key).toMatch(
-      /^images\/post-42\/thumbnail-\d+\.png$/
+      /^images\/post-42\/thumbnail-\d+-[0-9a-f]{8}\.png$/
     );
     expect(putObjectArgs[0].ContentType).toBe('image/png');
     expect(putObjectArgs[0].Bucket).toBe('test-bucket');
@@ -80,7 +80,7 @@ describe('uploadImage', () => {
 
     expect(result.postId).toBe(42);
     expect(result.url).toMatch(
-      /^https:\/\/assets\.example\.com\/images\/post-42\/thumbnail-\d+\.png$/
+      /^https:\/\/assets\.example\.com\/images\/post-42\/thumbnail-\d+-[0-9a-f]{8}\.png$/
     );
   });
 });

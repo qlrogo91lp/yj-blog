@@ -3,8 +3,8 @@ import { ContentContainer } from '@/components/layout/content-container';
 import { getCategories, selectCategoryBySlug } from '@/db/queries/categories';
 import { selectPosts } from '@/db/queries/posts';
 import {
-  getAllTags,
   getTagBySlug,
+  selectPublishedTags,
   selectTagsByPostIds,
 } from '@/db/queries/tags';
 import { ViewToggleAction } from '../_actions/view-toggle.action';
@@ -34,7 +34,7 @@ export default async function PostsPage({ searchParams }: Props) {
   const [categoriesData, categoryData, tagsData, tagData] = await Promise.all([
     getCategories(),
     categorySlug ? selectCategoryBySlug(categorySlug) : null,
-    getAllTags(),
+    selectPublishedTags(),
     tagSlug ? getTagBySlug(tagSlug) : null,
   ]);
 
