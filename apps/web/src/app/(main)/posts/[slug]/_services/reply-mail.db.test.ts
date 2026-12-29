@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { addAdminReply } from '@/app/admin/comments/_services/add-admin-reply';
 import { db } from '@/db';
 import { comments, posts } from '@/db/schema';
+import { sendCommentNotification } from '@/lib/discord';
 import { addComment } from './add-comment';
 
 const send = vi.hoisted(() =>
@@ -38,6 +39,7 @@ function readLink() {
 
 beforeEach(async () => {
   send.mockClear();
+  vi.mocked(sendCommentNotification).mockClear();
   await db.delete(posts);
   const [post] = await db
     .insert(posts)
@@ -71,6 +73,14 @@ describe('답글 알림 메일의 글 링크', () => {
     }
   );
 
+  it('Discord 알림의 글 주소도 DB에서 찾은 것을 쓴다', async () => {
+    await addComment(postId, 'other', reply);
+
+    expect(sendCommentNotification).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ postSlug: 'post' })
+    );
+  });
+
   it.each(['other', 'post?ref=1', 'a"><img src="x'])(
     '관리자 답글은 보낸 주소(%s)와 상관없이 그 글로 간다',
     async (slug) => {
@@ -80,4 +90,39 @@ describe('답글 알림 메일의 글 링크', () => {
       expect(readLink()).toMatch(/\/posts\/post$/);
     }
   );
+});
+
+describe('받지 않는 댓글', () => {
+  async function addPost(status: 'draft' | 'published') {
+    const [post] = await db
+      .insert(posts)
+      .values({ title: '새 글', slug: `new-${status}`, status })
+      .returning();
+    return post.id;
+  }
+
+  async function expectRejected(id: number, parent?: number) {
+    const before = await db.$count(comments);
+
+    expect(
+      await addComment(id, 'post', { ...reply, parentId: parent })
+    ).toStrictEqual({ success: false, error: '댓글 작성에 실패했습니다' });
+    expect(await db.$count(comments)).toBe(before);
+    expect(send).not.toHaveBeenCalled();
+    expect(sendCommentNotification).not.toHaveBeenCalled();
+  }
+
+  it('공개되지 않은 글이나 없는 글이면 저장하지도 알리지도 않는다', async () => {
+    const draftId = await addPost('draft');
+
+    await expectRejected(draftId);
+    await expectRejected(draftId, parentId);
+    await expectRejected(999999);
+    await expectRejected(999999, parentId);
+  });
+
+  it('부모가 그 글의 댓글이 아니면 저장하지도 알리지도 않는다', async () => {
+    await expectRejected(await addPost('published'), parentId);
+    await expectRejected(postId, 999999);
+  });
 });

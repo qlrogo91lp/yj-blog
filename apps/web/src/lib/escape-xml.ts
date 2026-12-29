@@ -3,7 +3,8 @@ const entities: Record<string, string> = {
   '<': '&lt;',
   '>': '&gt;',
   '"': '&quot;',
-  "'": '&apos;',
+  // &apos;는 HTML4에 없어 일부 Outlook이 글자 그대로 보여 준다. &#39;는 XML에서도 같은 뜻이다
+  "'": '&#39;',
 };
 
 /** XML 1.0에 쓸 수 없는 문자. 이스케이프해도 문서 전체가 깨지므로 지운다. */

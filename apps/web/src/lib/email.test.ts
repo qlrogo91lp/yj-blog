@@ -50,6 +50,13 @@ describe('sendReplyNotification', () => {
     expect(doc.querySelector('blockquote')?.textContent).toBe(markup);
   });
 
+  it('작은따옴표는 메일 앱이 모두 아는 숫자 표기로 쓴다', async () => {
+    const { html, doc } = await sendAndParse({ replyContent: "it's" });
+
+    expect(html).not.toContain('&apos;');
+    expect(doc.querySelector('blockquote')?.textContent).toBe("it's");
+  });
+
   it('여러 줄인 내용은 줄을 나눠 표시한다', async () => {
     const { doc } = await sendAndParse({
       replyContent: '첫 줄 🎉\r\n둘째 줄 & <끝>\n\n넷째 줄',
