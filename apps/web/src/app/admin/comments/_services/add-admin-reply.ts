@@ -1,13 +1,13 @@
 'use server';
 
 import { revalidatePath, revalidateTag } from 'next/cache';
-import { auth } from '@clerk/nextjs/server';
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
 import { CACHE_TAGS } from '@/db/cache-tags';
 import { insertComment, selectCommentById } from '@/db/queries/comments';
 import { selectPostBySlug } from '@/db/queries/posts';
 import { getBlogSettings } from '@/db/queries/settings';
+import { isAdmin } from '@/lib/admin-auth';
 import { sendReplyNotification } from '@/lib/email';
 import { adminReplyFormSchema } from '@/types/comment';
 
@@ -19,8 +19,7 @@ export async function addAdminReply(
   parentId: number,
   formData: unknown
 ): Promise<Result> {
-  const { userId } = await auth();
-  if (!userId) {
+  if (!(await isAdmin())) {
     return { success: false, error: '인증이 필요합니다' };
   }
 

@@ -1,6 +1,7 @@
 import { format } from 'date-fns';
 import { ko } from 'date-fns/locale';
 import { getBlogSettings } from '@/db/queries/settings';
+import { requireAdmin } from '@/lib/admin-auth';
 import { AdminPageHeader } from '../_components/admin-page-header';
 import { SettingsFormAction } from './_actions/settings-form.action';
 import { SettingsNav } from './_components/settings-nav';
@@ -12,6 +13,8 @@ const SECTIONS = [
 ];
 
 export default async function AdminSettingsPage() {
+  await requireAdmin();
+
   const settings = await getBlogSettings();
 
   const siteLabel = settings?.siteUrl

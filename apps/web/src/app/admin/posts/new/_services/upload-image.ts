@@ -1,8 +1,8 @@
 'use server';
 
-import { auth } from '@clerk/nextjs/server';
 import { db } from '@/db';
 import { postImages, posts } from '@/db/schema';
+import { isAdmin } from '@/lib/admin-auth';
 import { putPostImage } from '@/lib/post-image-upload';
 
 async function createDraftPost(): Promise<number> {
@@ -27,8 +27,7 @@ export async function uploadImage(
   postId: number | null,
   type: 'thumbnail' | 'content'
 ): Promise<UploadResult> {
-  const { userId } = await auth();
-  if (!userId) {
+  if (!(await isAdmin())) {
     return { error: '인증이 필요합니다' };
   }
 

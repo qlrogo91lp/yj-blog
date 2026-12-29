@@ -1,7 +1,7 @@
 'use server';
 
-import { auth } from '@clerk/nextjs/server';
 import { updatePostStatus } from '@/db/queries/posts';
+import { isAdmin } from '@/lib/admin-auth';
 import { revalidatePostCaches } from '@/lib/revalidate-posts';
 
 type Result = { success: true } | { success: false; error: string };
@@ -10,8 +10,7 @@ export async function editPostStatus(
   postId: number,
   status: 'draft' | 'published'
 ): Promise<Result> {
-  const { userId } = await auth();
-  if (!userId) {
+  if (!(await isAdmin())) {
     return { success: false, error: '인증이 필요합니다' };
   }
 

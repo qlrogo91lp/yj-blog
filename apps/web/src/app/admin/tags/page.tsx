@@ -1,8 +1,11 @@
 import { getAllTags } from '@/db/queries/tags';
+import { requireAdmin } from '@/lib/admin-auth';
 import { AdminPageHeader } from '../_components/admin-page-header';
 import { TagBoardAction } from './_actions/tag-board.action';
 
 export default async function AdminTagsPage() {
+  await requireAdmin();
+
   const tags = await getAllTags();
   const unusedCount = tags.filter((tag) => tag.postCount === 0).length;
 
