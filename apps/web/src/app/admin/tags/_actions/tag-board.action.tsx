@@ -3,11 +3,11 @@
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
-import { addTag } from '@/app/admin/posts/new/_services/add-tag';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import type { TagWithCount } from '@/types';
 import { TagChip } from '../_components/tag-chip';
+import { addBoardTag } from '../_services/add-board-tag';
 import { removeUnusedTags } from '../_services/remove-unused-tags';
 
 type Props = {
@@ -31,7 +31,7 @@ export function TagBoardAction({ tags }: Props) {
     event.preventDefault();
 
     startTransition(async () => {
-      const result = await addTag(name);
+      const result = await addBoardTag(name);
       if (result.success) {
         setName('');
         router.refresh();
