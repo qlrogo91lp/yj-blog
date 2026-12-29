@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { generateSlug } from '@/lib/slugify';
+import type { savePost } from './_services/save-post';
 import { createRequestQueue } from './_utils/request-queue';
 
 type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
@@ -107,6 +108,42 @@ export const selectHasUnsaved = (s: {
 
 const enqueueRequest = createRequestQueue();
 
+/** 보내고 답을 기다리는 저장 */
+type SendingPost = {
+  content: Partial<
+    Pick<
+      State,
+      | 'title'
+      | 'content'
+      | 'categoryId'
+      | 'seriesId'
+      | 'tagIds'
+      | 'slug'
+      | 'excerpt'
+      | 'metaTitle'
+      | 'thumbnailUrl'
+    >
+  >;
+  /** 서버가 답했거나 응답이 끊기면 끝난다 */
+  settled: Promise<unknown>;
+  /** 답을 기다리는 사이 같은 글을 다시 열었으면 그 화면의 openCount */
+  reopenCount: number | null;
+};
+
+/**
+ * 답을 기다리는 저장을 글 번호로 찾는다. 저장하자마자 나갔다가 같은 글을 다시 열면 서버는 아직 옛 내용을
+ * 주므로, 보낸 내용으로 열고 다음 요청은 앞의 저장이 끝난 뒤에 보낸다.
+ */
+const sendingPosts = new Map<number, SendingPost>();
+
+/** 보낸 내용으로 다시 연 글의 changeCount. 거절될 수 있으므로 저장하지 않은 것으로 센다 */
+const reopenedChangeCount = 1;
+
+const notSentResult: SubmitResult = {
+  success: false,
+  error: '저장하기 전에 다른 화면으로 옮겨 저장하지 않았습니다',
+};
+
 export const useNewPostStore = create<State & Action>((set, get) => ({
   postId: null,
   title: '',
@@ -176,18 +213,22 @@ export const useNewPostStore = create<State & Action>((set, get) => ({
       pendingEditCount: 0,
       unplacedPhotoUrl: null,
     })),
-  initializePost: (data) =>
+  initializePost: (data) => {
+    const sending = sendingPosts.get(data.postId);
     set((s) => ({
       ...data,
+      ...sending?.content,
       isGeneratingExcerpt: false,
       saveStatus: 'idle',
       lastSavedAt: null,
-      changeCount: 0,
+      changeCount: sending ? reopenedChangeCount : 0,
       savedChangeCount: 0,
       openCount: s.openCount + 1,
       pendingEditCount: 0,
       unplacedPhotoUrl: null,
-    })),
+    }));
+    if (sending) sending.reopenCount = get().openCount;
+  },
   runEdit: async (edit) => {
     const { openCount } = get();
     const isCurrent = () => get().openCount === openCount;
@@ -203,6 +244,7 @@ export const useNewPostStore = create<State & Action>((set, get) => ({
   uploadPhoto: async (file, type, isCurrent) => {
     if (!isCurrent()) return null;
     return enqueueRequest(get().openCount, async () => {
+      await waitForSendingPost(get().postId);
       if (!isCurrent()) return null;
       try {
         const { uploadImage } = await import('./_services/upload-image');
@@ -235,16 +277,14 @@ export const useNewPostStore = create<State & Action>((set, get) => ({
       // DATABASE_URL 없는 Vitest 환경에서 스토어 import만으로도 크래시난다.
       const { savePost } = await import('./_services/save-post');
       await waitForPendingEdits(openCount);
+      // 앞 글의 openCount로 줄을 부르면 새로 연 글의 줄이 끊긴다
+      if (!isCurrent()) return notSentResult;
 
       return await enqueueRequest(
         openCount,
         async (): Promise<SubmitResult> => {
-          if (!isCurrent()) {
-            return {
-              success: false,
-              error: '저장하기 전에 다른 화면으로 옮겨 저장하지 않았습니다',
-            };
-          }
+          await waitForSendingPost(get().postId);
+          if (!isCurrent()) return notSentResult;
           const state = get();
           const changeCountAtStart = state.changeCount;
           const slug = state.slug || generateSlug(state.title);
@@ -253,10 +293,8 @@ export const useNewPostStore = create<State & Action>((set, get) => ({
           const isSlugKept = !state.slug && !!state.title && !!state.content;
           if (isSlugKept) set({ slug });
 
-          const result = await savePost({
-            postId: state.postId,
+          const content = {
             title: state.title,
-            slug,
             content: state.content,
             excerpt: state.excerpt,
             metaTitle: state.metaTitle,
@@ -264,9 +302,20 @@ export const useNewPostStore = create<State & Action>((set, get) => ({
             seriesId: state.seriesId,
             tagIds: state.tagIds,
             thumbnailUrl: state.thumbnailUrl,
-            unplacedPhotoUrl: state.unplacedPhotoUrl,
-            intent,
-          });
+          };
+          const result = await trackSending(
+            state.postId,
+            // 비워 둔 slug에 자동으로 만든 값은 거절되면 버리므로, 다시 연 글에 옮기지 않는다
+            isSlugKept ? content : { ...content, slug },
+            () =>
+              savePost({
+                ...content,
+                postId: state.postId,
+                slug,
+                unplacedPhotoUrl: state.unplacedPhotoUrl,
+                intent,
+              })
+          );
 
           // 답을 기다리는 사이 다른 글을 열었다. 이 답을 반영하면 새로 연 글이 앞 글의 번호로
           // 저장돼 앞 글을 덮어쓴다
@@ -329,6 +378,46 @@ export const useNewPostStore = create<State & Action>((set, get) => ({
     }
   },
 }));
+
+/** 저장을 보내고, 답이 올 때까지 보낸 내용을 sendingPosts에 둔다. */
+async function trackSending(
+  postId: number | null,
+  content: SendingPost['content'],
+  send: () => ReturnType<typeof savePost>
+) {
+  // 새 글은 저장이 끝나야 번호가 생겨, 그 전에는 다시 열 수 없다
+  if (postId === null) return send();
+
+  let settle = () => {};
+  const settled = new Promise<void>((resolve) => (settle = resolve));
+  const sending: SendingPost = { content, settled, reopenCount: null };
+  sendingPosts.set(postId, sending);
+  try {
+    const result = await send();
+    if (
+      result.success &&
+      useNewPostStore.getState().openCount === sending.reopenCount
+    ) {
+      useNewPostStore.setState({
+        status: result.status,
+        publishedAt: result.publishedAt,
+        savedChangeCount: reopenedChangeCount,
+      });
+    }
+    return result;
+  } finally {
+    sendingPosts.delete(postId);
+    settle();
+  }
+}
+
+/**
+ * 같은 글의 앞선 저장이 끝날 때까지 기다린다. 화면을 옮긴 뒤의 요청은 앞의 요청과 동시에 나가므로,
+ * 기다리지 않으면 서버가 옛 내용을 나중에 받아 새 내용을 덮는다.
+ */
+async function waitForSendingPost(postId: number | null) {
+  if (postId !== null) await sendingPosts.get(postId)?.settled;
+}
 
 /** 진행 중인 사진·태그 작업이 글에 반영되거나 다른 글을 열 때까지 기다린다. */
 function waitForPendingEdits(openCount: number): Promise<void> {

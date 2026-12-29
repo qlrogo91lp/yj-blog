@@ -598,6 +598,117 @@ describe('useNewPostStore 저장 중 다른 글을 열었을 때', () => {
     });
   });
 
+  describe('답이 오기 전에 같은 글을 다시 열면', () => {
+    const old = {
+      ...otherPost,
+      postId: 1,
+      slug: 'kept',
+      status: 'draft' as const,
+      content: '<p>옛 본문</p>',
+    };
+    /** 새 본문을 보내고 답이 오기 전에 나갔다가 다시 연다 */
+    const saveAndReopen = async (edit = () => {}) => {
+      const response = deferred<Saved>();
+      vi.mocked(savePost).mockReturnValueOnce(response.promise);
+      store().initializePost(old);
+      store().setContent('<p>새 본문</p>');
+      edit();
+      const pending = store().submitPost('save');
+      await vi.waitFor(() => expect(savePost).toHaveBeenCalledTimes(1));
+      store().reset();
+      store().initializePost(old);
+      return { response, pending };
+    };
+
+    it('보낸 내용으로 열고, 답이 오면 저장된 것으로 센다', async () => {
+      const { response, pending } = await saveAndReopen();
+      expect(store().content).toBe('<p>새 본문</p>');
+      expect(selectIsDirty(store())).toBe(true);
+
+      response.resolve(saved);
+      await pending;
+      expect(selectIsDirty(store())).toBe(false);
+      expect(store().status).toBe('published');
+
+      store().reset();
+      store().initializePost(old);
+      expect(store().content).toBe('<p>옛 본문</p>');
+    });
+
+    it('이어 쓴 내용은 답이 와도 저장되지 않은 것으로 센다', async () => {
+      const { response, pending } = await saveAndReopen();
+      store().setContent('<p>새 본문!</p>');
+      response.resolve(saved);
+      await pending;
+
+      expect(store().content).toBe('<p>새 본문!</p>');
+      expect(selectIsDirty(store())).toBe(true);
+    });
+
+    it.each([
+      [
+        '거절',
+        (d: ReturnType<typeof deferred<Saved>>) =>
+          d.resolve({ success: false, error: '실패' }),
+      ],
+      [
+        '끊김',
+        (d: ReturnType<typeof deferred<Saved>>) =>
+          d.reject(new TypeError('Failed to fetch')),
+      ],
+    ])('%s이면 저장되지 않은 것으로 남는다', async (_, answer) => {
+      const { response, pending } = await saveAndReopen();
+      answer(response);
+      await pending;
+
+      expect(store().content).toBe('<p>새 본문</p>');
+      expect(selectIsDirty(store())).toBe(true);
+    });
+
+    it('다음 저장은 앞의 저장이 끝난 뒤에 보낸다', async () => {
+      const { response, pending } = await saveAndReopen();
+      vi.mocked(savePost).mockResolvedValueOnce(saved);
+      store().setContent('<p>새 본문!</p>');
+      const next = store().submitPost('save');
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(savePost).toHaveBeenCalledTimes(1);
+
+      response.resolve(saved);
+      await Promise.all([pending, next]);
+      expect(vi.mocked(savePost).mock.calls[1][0].content).toBe(
+        '<p>새 본문!</p>'
+      );
+      expect(selectIsDirty(store())).toBe(false);
+    });
+
+    it('사진도 앞의 저장이 끝난 뒤에 보낸다', async () => {
+      const { response, pending } = await saveAndReopen();
+      vi.mocked(uploadImage)
+        .mockReset()
+        .mockResolvedValue({ url: 'a', postId: 1 });
+      const upload = store().uploadPhoto(
+        new File(['x'], 'a.png'),
+        'content',
+        () => true
+      );
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(uploadImage).not.toHaveBeenCalled();
+
+      response.resolve(saved);
+      await Promise.all([pending, upload]);
+      expect(uploadImage).toHaveBeenCalledTimes(1);
+    });
+
+    it('비워 둔 slug에 자동으로 만든 값은 옮기지 않는다', async () => {
+      const { response, pending } = await saveAndReopen(() =>
+        store().setSlug('')
+      );
+      expect(store().slug).toBe('kept');
+      response.resolve({ success: false, error: '실패' });
+      await pending;
+    });
+  });
+
   it('앞 글의 저장이 끝나지 않아도 새로 연 글을 저장할 수 있다', async () => {
     store().initializePost({ ...otherPost, postId: 1 });
     vi.mocked(savePost)

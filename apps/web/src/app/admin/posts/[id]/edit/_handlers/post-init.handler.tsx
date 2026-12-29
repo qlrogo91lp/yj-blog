@@ -38,7 +38,6 @@ export function PostInitHandler({ post, content, initialTagIds }: Props) {
 
     // 저장이 끝나면 같은 글이 다시 내려온다. 그때마다 채우면 저장하는 동안 쓴 글, 커서, 되돌리기 기록이
     // 사라지므로, 이 화면이 모르는 새 내용이 있고 저장하지 않은 내용이 없을 때만 다시 채운다.
-    // (글을 저장하는 중에 나갔다가 다시 열면 옛 내용으로 먼저 열린 뒤 새 내용이 온다)
     if (opened && opened.openCount === store.openCount) {
       const isNewer = updatedAt > opened.updatedAt;
       if (isNewer) opened.updatedAt = updatedAt;
