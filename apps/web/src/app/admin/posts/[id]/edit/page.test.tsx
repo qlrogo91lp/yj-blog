@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Post } from '@/types';
 import EditPostPage from './page';
@@ -79,7 +79,7 @@ vi.mock('../../new/_providers/editor.provider', () => ({
   EditorProvider: ({ children }: { children: React.ReactNode }) => children,
 }));
 vi.mock('../../new/_handlers/leave-guard.handler', () => ({
-  LeaveGuardHandler: () => null,
+  LeaveGuardHandler: () => <div data-testid="leave-guard" />,
 }));
 vi.mock('../../new/_providers/auto-save.provider', () => ({
   AutoSaveProvider: () => null,
@@ -128,6 +128,13 @@ describe('EditPostPage — contentFormat에 따른 마크다운→HTML 변환 �
     const props = postInitHandlerSpy.mock.calls[0][0];
     expect(props.content).toBe('<p>변환됨: # 마크다운 본문</p>');
     expect(props.post).toBe(post);
+  });
+
+  it('저장하지 않고 나갈 때 묻는 LeaveGuardHandler를 둔다', async () => {
+    selectPostById.mockResolvedValue(buildPost({}));
+    render(await EditPostPage({ params: Promise.resolve({ id: '1' }) }));
+
+    expect(screen.getByTestId('leave-guard')).toBeInTheDocument();
   });
 
   it('contentFormat이 html이면 markdownToHtml을 호출하지 않고 content를 그대로 전달한다', async () => {
