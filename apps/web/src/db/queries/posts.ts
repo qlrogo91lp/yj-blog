@@ -2,6 +2,7 @@ import { unstable_cache } from 'next/cache';
 import { and, count, desc, eq, ilike, or, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { CACHE_TAGS } from '@/db/cache-tags';
+import { nextUpdatedAt } from '@/db/queries/post-with-tags';
 import { categories, comments, postTags, posts, tags } from '@/db/schema';
 import type {
   AdminPostRow,
@@ -202,7 +203,7 @@ export async function updatePostStatus(
         status === 'published'
           ? sql`coalesce(${posts.publishedAt}, now())`
           : posts.publishedAt,
-      updatedAt: new Date(),
+      updatedAt: nextUpdatedAt(),
     })
     .where(eq(posts.id, id))
     .returning({ id: posts.id });

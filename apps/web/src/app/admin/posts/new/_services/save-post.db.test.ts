@@ -158,6 +158,8 @@ describe('savePost — 글과 태그를 한 번에 저장한다', () => {
   });
 
   it('읽고 저장하는 사이 비공개로 바뀌어도 다시 공개하지 않는다', async () => {
+    // 앞의 저장과 같은 밀리초에 바뀌어도 알아채야 한다
+    vi.useFakeTimers({ toFake: ['Date'] });
     const postId = await save({ intent: 'publish' });
     const execute = db.execute.bind(db);
     vi.spyOn(db, 'execute').mockImplementationOnce((async (query: SQL) => {
@@ -166,11 +168,12 @@ describe('savePost — 글과 태그를 한 번에 저장한다', () => {
     }) as never);
 
     const result = await savePost({ ...input, postId, title: '새 제목' });
+    vi.restoreAllMocks();
+    vi.useRealTimers();
 
     expect(result).toMatchObject({ success: true, status: 'draft' });
     const [post] = await db.select().from(posts);
     expect(post).toMatchObject({ status: 'draft', title: '새 제목' });
-    vi.restoreAllMocks();
   });
 
   it('고른 순서대로 행을 넣고, 순서만 바꿔 저장해도 다시 넣는다', async () => {
