@@ -10,6 +10,7 @@ vi.mock('../_components/category-actions-cell', () => ({
 const category: CategoryWithCount = {
   id: 1,
   name: '리뷰',
+  nameEn: null,
   slug: 'review',
   description: '제품 리뷰',
   createdAt: new Date('2026-01-01'),

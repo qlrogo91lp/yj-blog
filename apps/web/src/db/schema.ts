@@ -10,8 +10,10 @@ import {
   serial,
   text,
   timestamp,
+  unique,
   varchar,
 } from 'drizzle-orm/pg-core';
+import type { PostLocale } from '@/lib/post-locale';
 
 // -----------------------------------------------
 // Enums
@@ -30,6 +32,7 @@ export const seriesStatusEnum = pgEnum('series_status', [
 export const categories = pgTable('categories', {
   id: integer('id').primaryKey().generatedAlwaysAsIdentity(),
   name: text('name').notNull(),
+  nameEn: text('name_en'), // 영어 글에 보이는 이름. 비어 있으면 name을 쓴다
   slug: text('slug').notNull().unique(), // URL: /category/[slug]
   description: text('description'),
   createdAt: timestamp('created_at').notNull().defaultNow(),
@@ -84,6 +87,40 @@ export const posts = pgTable('posts', {
 });
 
 // -----------------------------------------------
+// post_translations (글의 영어판. 한국어판은 posts에 있다)
+// -----------------------------------------------
+
+/**
+ * slug, 썸네일, 카테고리, 시리즈, 사진, 댓글은 posts의 것을 함께 쓴다.
+ * 이 테이블을 읽지 않는 조회에는 영어판이 나오지 않는다.
+ */
+export const postTranslations = pgTable(
+  'post_translations',
+  {
+    id: integer('id').primaryKey().generatedAlwaysAsIdentity(),
+    postId: integer('post_id')
+      .notNull()
+      .references(() => posts.id, { onDelete: 'cascade' }),
+    locale: text('locale').$type<Exclude<PostLocale, 'ko'>>().notNull(),
+
+    title: text('title').notNull(),
+    content: text('content').notNull().default(''),
+    contentFormat: text('content_format').notNull().default('html'), // 'markdown' | 'html'
+    excerpt: text('excerpt'),
+    metaTitle: text('meta_title'),
+
+    // 한국어판의 상태와 관계없이 따로 발행하고 따로 센다
+    status: postStatusEnum('status').notNull().default('draft'),
+    views: integer('views').notNull().default(0),
+
+    publishedAt: timestamp('published_at'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (t) => [unique().on(t.postId, t.locale)]
+);
+
+// -----------------------------------------------
 // comments
 // -----------------------------------------------
 
@@ -126,6 +163,7 @@ export const referrers = pgTable('referrers', {
   postId: integer('post_id').references(() => posts.id, {
     onDelete: 'cascade',
   }), // null이면 글 페이지가 아닌 방문
+  locale: text('locale').$type<PostLocale>().notNull().default('ko'), // 방문한 언어판. 글이 아닌 화면은 'ko'
   referrer: varchar('referrer', { length: 2048 }), // document.referrer 값. 빈 문자열이면 직접 접근
   visitedAt: timestamp('visited_at').defaultNow().notNull(),
 });
@@ -193,6 +231,23 @@ export const postTags = pgTable(
 );
 
 // -----------------------------------------------
+// post_translation_tags (N:M). 태그는 언어판마다 따로 붙인다
+// -----------------------------------------------
+
+export const postTranslationTags = pgTable(
+  'post_translation_tags',
+  {
+    translationId: integer('translation_id')
+      .notNull()
+      .references(() => postTranslations.id, { onDelete: 'cascade' }),
+    tagId: integer('tag_id')
+      .notNull()
+      .references(() => tags.id, { onDelete: 'cascade' }),
+  },
+  (t) => [primaryKey({ columns: [t.translationId, t.tagId] })]
+);
+
+// -----------------------------------------------
 // Relations
 // -----------------------------------------------
 
@@ -217,7 +272,33 @@ export const postsRelations = relations(posts, ({ one, many }) => ({
   referrers: many(referrers),
   postTags: many(postTags),
   postImages: many(postImages),
+  translations: many(postTranslations),
 }));
+
+export const postTranslationsRelations = relations(
+  postTranslations,
+  ({ one, many }) => ({
+    post: one(posts, {
+      fields: [postTranslations.postId],
+      references: [posts.id],
+    }),
+    translationTags: many(postTranslationTags),
+  })
+);
+
+export const postTranslationTagsRelations = relations(
+  postTranslationTags,
+  ({ one }) => ({
+    translation: one(postTranslations, {
+      fields: [postTranslationTags.translationId],
+      references: [postTranslations.id],
+    }),
+    tag: one(tags, {
+      fields: [postTranslationTags.tagId],
+      references: [tags.id],
+    }),
+  })
+);
 
 export const postImagesRelations = relations(postImages, ({ one }) => ({
   post: one(posts, {
@@ -228,6 +309,7 @@ export const postImagesRelations = relations(postImages, ({ one }) => ({
 
 export const tagsRelations = relations(tags, ({ many }) => ({
   postTags: many(postTags),
+  translationTags: many(postTranslationTags),
 }));
 
 export const postTagsRelations = relations(postTags, ({ one }) => ({

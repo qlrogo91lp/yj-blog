@@ -1,7 +1,7 @@
 import type { InferSelectModel } from 'drizzle-orm';
 import { z } from 'zod';
 import type { posts } from '@/db/schema';
-import type { Category } from './category';
+import type { PostCategory } from './category';
 import type { TagSummary } from './tag';
 
 // DB row 타입 (Drizzle 추론)
@@ -9,7 +9,7 @@ export type Post = InferSelectModel<typeof posts>;
 
 // 목록/상세 페이지용 (category join)
 export type PostWithCategory = Post & {
-  category: Category | null;
+  category: PostCategory | null;
 };
 
 // 태그 포함 타입
@@ -19,7 +19,7 @@ export type PostWithTags = Post & {
 
 // 카테고리 + 태그 포함 타입
 export type PostWithCategoryAndTags = Post & {
-  category: Category | null;
+  category: PostCategory | null;
   tags: TagSummary[];
 };
 

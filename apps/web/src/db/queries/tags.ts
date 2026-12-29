@@ -15,6 +15,7 @@ import { CACHE_TAGS } from '@/db/cache-tags';
 import { categories, postTags, posts, tags } from '@/db/schema';
 import { generateSlug } from '@/lib/slugify';
 import type { PostWithCategory, TagSummary } from '@/types';
+import { postCategoryColumns } from './categories';
 import type { PostTagSelection } from './post-with-tags';
 
 /**
@@ -111,7 +112,7 @@ export const getPostsByTag = unstable_cache(
 
     const [items, totalResult] = await Promise.all([
       db
-        .select({ post: posts, category: categories })
+        .select({ post: posts, category: postCategoryColumns })
         .from(posts)
         .innerJoin(postTags, eq(posts.id, postTags.postId))
         .leftJoin(categories, eq(posts.categoryId, categories.id))

@@ -2,6 +2,7 @@ export type {
   Category,
   CategoryWithCount,
   CategoryFormValues,
+  PostCategory,
 } from './category';
 export { categoryFormSchema } from './category';
 

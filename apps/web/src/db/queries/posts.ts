@@ -8,6 +8,7 @@ import type {
   PostWithCategory,
   PostWithCategoryAndTags,
 } from '@/types';
+import { postCategoryColumns } from './categories';
 
 interface GetPostsOptions {
   categoryId?: number;
@@ -39,12 +40,12 @@ async function selectPostsUncached({
 
   const baseQuery = tagId
     ? db
-        .select({ post: posts, category: categories })
+        .select({ post: posts, category: postCategoryColumns })
         .from(posts)
         .innerJoin(postTags, eq(posts.id, postTags.postId))
         .leftJoin(categories, eq(posts.categoryId, categories.id))
     : db
-        .select({ post: posts, category: categories })
+        .select({ post: posts, category: postCategoryColumns })
         .from(posts)
         .leftJoin(categories, eq(posts.categoryId, categories.id));
 
@@ -102,7 +103,7 @@ async function selectPostBySlugUncached(
   slug: string
 ): Promise<PostWithCategoryAndTags | null> {
   const result = await db
-    .select({ post: posts, category: categories })
+    .select({ post: posts, category: postCategoryColumns })
     .from(posts)
     .leftJoin(categories, eq(posts.categoryId, categories.id))
     .where(eq(posts.slug, slug))
@@ -150,7 +151,7 @@ export const getAllPostsForAdmin = unstable_cache(
     const result = await db
       .select({
         post: posts,
-        category: categories,
+        category: postCategoryColumns,
         commentCount: sql<number>`(
           select count(*) from ${comments} where ${comments.postId} = ${posts.id}
         )`.mapWith(Number),
