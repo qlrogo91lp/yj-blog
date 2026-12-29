@@ -153,6 +153,25 @@ describe('쓰는 사진은 지우지 않는다', () => {
     expect(await readKeys()).toEqual(['images/shared.png']);
   });
 
+  it('다른 글의 영어판만 쓰는 사진도 남는다', async () => {
+    await addImage('images/shared.png');
+    const [other] = await db
+      .insert(posts)
+      .values({ title: '다른 글', slug: 'other', content: '<p>본문</p>' })
+      .returning();
+    await db.insert(postTranslations).values({
+      postId: other.id,
+      locale: 'en',
+      title: 'Other',
+      content: img('images/shared.png'),
+    });
+
+    await saveKorean('<p>본문</p>');
+    await saveEnglish('<p>body</p>');
+
+    expect(await readKeys()).toEqual(['images/shared.png']);
+  });
+
   it('영어판을 읽지 못하면 아무것도 지우지 않고 저장은 성공한다', async () => {
     await addImage('images/unused.png');
     await db.execute(sql`alter table post_translations rename to hidden`);

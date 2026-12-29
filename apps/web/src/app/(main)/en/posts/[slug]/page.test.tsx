@@ -1,6 +1,8 @@
+import { type ReactElement, isValidElement } from 'react';
 import { render, screen } from '@testing-library/react';
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { CommentSection } from '@/app/(main)/posts/[slug]/_components/comment-section';
 import KoreanPostPage, {
   generateMetadata as generateKoreanMetadata,
 } from '@/app/(main)/posts/[slug]/page';
@@ -94,7 +96,8 @@ beforeEach(async () => {
   await db.insert(comments).values({
     postId,
     authorName: 'Alex',
-    passwordHash: 'hash',
+    email: 'reader@example.com',
+    passwordHash: 'test-hash',
     content: 'Nice watch',
   });
 });
@@ -139,6 +142,32 @@ describe('두 언어판이 모두 발행됐을 때', () => {
       `/en/posts/${slug}`
     );
     expect(screen.getByText('Nice watch')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['영어 글', EnglishPostPage],
+    ['한국어 글', KoreanPostPage],
+  ])('%s의 댓글 영역에는 화면에서 쓰는 값만 넘긴다', async (_name, Page) => {
+    const { children } = (await Page(props)).props as { children: unknown };
+    const section = [children]
+      .flat()
+      .find((child) => isValidElement(child) && child.type === CommentSection);
+
+    expect(section).toMatchObject({ props: { postId } });
+    expect(
+      (section as ReactElement<{ comments: unknown }>).props.comments
+    ).toStrictEqual([
+      {
+        id: expect.any(Number),
+        postId,
+        authorName: 'Alex',
+        content: 'Nice watch',
+        isDeleted: false,
+        isAuthor: false,
+        createdAt: expect.any(Date),
+        replies: [],
+      },
+    ]);
   });
 
   it('두 화면의 hreflang이 서로 같고 canonical은 자기 주소다', async () => {

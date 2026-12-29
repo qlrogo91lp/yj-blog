@@ -5,6 +5,7 @@ import { addAdminReply } from '@/app/admin/comments/_services/add-admin-reply';
 import { db } from '@/db';
 import * as commentQueries from '@/db/queries/comments';
 import { comments, postTranslations, posts } from '@/db/schema';
+import { sendReplyNotification } from '@/lib/email';
 import type { PostLocale } from '@/lib/post-locale';
 import { addComment } from './add-comment';
 import { removeComment } from './remove-comment';
@@ -51,6 +52,7 @@ const expectBothPathsRevalidated = () => {
 
 beforeEach(async () => {
   vi.mocked(revalidateTag).mockClear();
+  vi.mocked(sendReplyNotification).mockClear();
   vi.mocked(revalidatePath).mockClear();
   await db.delete(posts);
   const [post] = await db
@@ -100,6 +102,29 @@ describe('두 언어판이 같은 댓글을 쓴다', () => {
     );
     expect(result).toEqual({ success: true });
     expectBothPathsRevalidated();
+  });
+});
+
+describe('영어 글에서 쓰고 지울 때', () => {
+  it('성공 여부만 돌려주고, 답글이 달리면 부모 댓글 작성자에게만 알린다', async () => {
+    const email = 'parent@example.com';
+    expect(await add({ email }, 'en')).toStrictEqual({ success: true });
+    expect(sendReplyNotification).not.toHaveBeenCalled();
+
+    const [parent] = await db.select().from(comments);
+    const reply = { email: 'reply@example.com', parentId: parent.id };
+    expect(await add(reply, 'en')).toStrictEqual({ success: true });
+    expect(sendReplyNotification).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ to: email, postSlug: 'post' })
+    );
+
+    const remove = (password: string) =>
+      removeComment(parent.id, 'post', { password }, 'en');
+    expect(await remove('wrong')).toStrictEqual({
+      success: false,
+      error: 'Incorrect password',
+    });
+    expect(await remove('secret')).toStrictEqual({ success: true });
   });
 });
 
