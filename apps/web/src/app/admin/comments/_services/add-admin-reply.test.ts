@@ -1,3 +1,4 @@
+import { revalidateTag } from 'next/cache';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { addAdminReply } from './add-admin-reply';
 
@@ -81,6 +82,14 @@ describe('addAdminReply', () => {
         isAuthor: true,
       })
     );
+  });
+
+  it('댓글 캐시를 바로 만료시킨다', async () => {
+    vi.mocked(revalidateTag).mockClear();
+    await addAdminReply(1, 'my-post', 10, { content: '답글입니다' });
+    expect(vi.mocked(revalidateTag).mock.calls).toEqual([
+      ['comments', { expire: 0 }],
+    ]);
   });
 
   it('블로그 설정이 없으면 작성자명을 "운영자"로 대체한다', async () => {

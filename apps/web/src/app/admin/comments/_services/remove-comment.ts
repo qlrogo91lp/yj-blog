@@ -12,7 +12,7 @@ export async function removeComment(commentId: number): Promise<Result> {
 
   try {
     await softDeleteComment(commentId);
-    revalidateTag(CACHE_TAGS.comments, 'max');
+    revalidateTag(CACHE_TAGS.comments, { expire: 0 });
     revalidatePath('/admin/comments');
     return { success: true };
   } catch {
