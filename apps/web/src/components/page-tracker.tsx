@@ -10,14 +10,16 @@ export function PageTracker() {
     // admin 경로는 트래킹하지 않음
     if (pathname.startsWith('/admin')) return;
 
-    // /posts/[slug] 패턴이면 slug 추출
-    const postMatch = pathname.match(/^\/posts\/([^/]+)$/);
-    const slug = postMatch ? postMatch[1] : undefined;
+    // /posts/[slug]나 /en/posts/[slug]면 slug와 언어판을 함께 보낸다
+    const postMatch = pathname.match(/^(\/en)?\/posts\/([^/]+)$/);
+    const post = postMatch
+      ? { slug: postMatch[2], locale: postMatch[1] ? 'en' : 'ko' }
+      : {};
 
     fetch('/api/track', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ referrer: document.referrer, slug }),
+      body: JSON.stringify({ referrer: document.referrer, ...post }),
     }).catch(() => {
       // 트래킹 실패는 무시
     });

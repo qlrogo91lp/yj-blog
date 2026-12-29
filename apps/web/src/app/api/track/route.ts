@@ -2,9 +2,11 @@ import { cookies } from 'next/headers';
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 import { format } from 'date-fns';
-import { eq, sql } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import { db } from '@/db';
-import { dailyStats, posts, referrers } from '@/db/schema';
+import { updatePostViews } from '@/db/queries/post-views';
+import { dailyStats, referrers } from '@/db/schema';
+import { toPostLocale } from '@/lib/post-locale';
 
 export async function POST(request: NextRequest) {
   const { userId } = await auth();
@@ -14,6 +16,7 @@ export async function POST(request: NextRequest) {
 
   const body = await request.json().catch(() => ({}));
   const { referrer, slug } = body as { referrer?: string; slug?: string };
+  const locale = toPostLocale(body?.locale);
 
   const today = format(new Date(), 'yyyy-MM-dd');
   const cookieStore = await cookies();
@@ -39,27 +42,12 @@ export async function POST(request: NextRequest) {
       },
     });
 
-  // referrer 기록
-  let postId: number | null = null;
-  if (slug) {
-    const post = await db
-      .select({ id: posts.id })
-      .from(posts)
-      .where(eq(posts.slug, slug))
-      .limit(1);
-    postId = post[0]?.id ?? null;
-
-    // 글 조회수 증가
-    if (postId) {
-      await db
-        .update(posts)
-        .set({ views: sql`${posts.views} + 1` })
-        .where(eq(posts.id, postId));
-    }
-  }
+  // 글 조회수는 언어판마다 따로, 위의 하루 합계는 합쳐 센다
+  const postId = slug ? await updatePostViews(slug, locale) : null;
 
   await db.insert(referrers).values({
     postId,
+    locale,
     referrer: referrer ?? '',
   });
 

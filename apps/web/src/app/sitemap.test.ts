@@ -3,6 +3,9 @@ import sitemap from './sitemap';
 vi.mock('@/db/queries/posts', () => ({
   selectPosts: async () => ({ items: [] }),
 }));
+vi.mock('@/db/queries/post-translations', () => ({
+  selectPublishedEnglishPosts: async () => [],
+}));
 vi.mock('@/db/queries/series', () => ({
   selectSeriesList: async () => [],
 }));
