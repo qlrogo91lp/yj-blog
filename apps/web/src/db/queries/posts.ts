@@ -189,7 +189,7 @@ export async function deletePostById(id: number) {
  *
  * publishedAt은 처음 발행할 때(null → published)만 채우고, 그 외에는 건드리지
  * 않는다. 목록의 원클릭 토글로 발행일이 리셋되면 블로그 정렬이 조용히 바뀌기
- * 때문이다. (에디터의 savePost는 draft 전환 시 null로 지우는 다른 정책을 쓴다)
+ * 때문이다. 에디터의 savePost도 같다.
  */
 export async function updatePostStatus(
   id: number,

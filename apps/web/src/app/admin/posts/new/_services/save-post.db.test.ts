@@ -157,6 +157,45 @@ describe('savePost — 글과 태그를 한 번에 저장한다', () => {
     expect(post.publishedAt).toBeInstanceOf(Date);
   });
 
+  it.each([
+    ['편집 화면에서', (postId: number) => save({ postId, intent: 'publish' })],
+    ['글 목록에서', (postId: number) => updatePostStatus(postId, 'published')],
+  ])(
+    '비공개로 바꾼 글을 저장한 뒤 %s 다시 공개해도 처음 발행일이 그대로다',
+    async (_, publish) => {
+      const publishedAt = new Date('2026-01-02T03:04:05Z');
+      const postId = await save({ intent: 'publish' });
+      await db.update(posts).set({ publishedAt });
+      await updatePostStatus(postId, 'draft');
+
+      await save({ postId, title: '새 제목' });
+      await save({ postId, title: '새 제목 2' });
+      const [draft] = await db.select().from(posts);
+      expect(draft).toMatchObject({ status: 'draft', publishedAt });
+
+      await publish(postId);
+      const [published] = await db.select().from(posts);
+      expect(published).toMatchObject({ status: 'published', publishedAt });
+    }
+  );
+
+  it.each([
+    ['편집 화면에서', (postId: number) => save({ postId, intent: 'publish' })],
+    ['글 목록에서', (postId: number) => updatePostStatus(postId, 'published')],
+  ])(
+    '발행한 적 없는 글은 저장해도 발행일이 비어 있고, %s 처음 발행할 때 채운다',
+    async (_, publish) => {
+      const postId = await save();
+      await save({ postId, title: '새 제목' });
+      const [draft] = await db.select().from(posts);
+      expect(draft).toMatchObject({ status: 'draft', publishedAt: null });
+
+      await publish(postId);
+      const [published] = await db.select().from(posts);
+      expect(published.publishedAt).toBeInstanceOf(Date);
+    }
+  );
+
   it('읽고 저장하는 사이 비공개로 바뀌어도 다시 공개하지 않는다', async () => {
     // 앞의 저장과 같은 밀리초에 바뀌어도 알아채야 한다
     vi.useFakeTimers({ toFake: ['Date'] });

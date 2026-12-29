@@ -154,20 +154,38 @@ describe('savePost — publishedAt 결정 로직', () => {
     );
   });
 
-  it('UPDATE + 비공개 글을 저장하면 기존 publishedAt 값과 무관하게 null로 세팅한다', async () => {
-    selectResult = [
-      { status: 'draft', publishedAt: new Date('2026-01-01T00:00:00Z') },
-    ];
+  it('UPDATE + 비공개로 바꾼 글을 저장해도 기존 publishedAt을 지우지 않는다', async () => {
+    const existing = new Date('2026-01-01T00:00:00Z');
+    selectResult = [{ status: 'draft', publishedAt: existing }];
 
     const result = await savePost(baseInput);
 
     expect(result.success).toBe(true);
     expect(updateSetArgs).toHaveLength(1);
-    expect(updateSetArgs[0].publishedAt).toBeNull();
+    expect(updateSetArgs[0].publishedAt).toEqual(existing);
     if (result.success) {
-      expect(result.publishedAt).toBeNull();
+      expect(result.publishedAt).toEqual(existing);
     }
   });
+
+  it.each([undefined, null, 'published', 'PUBLISH', true])(
+    'intent가 %s이면 공개하지 않고 저장만 한다',
+    async (intent) => {
+      const input = { ...baseInput, intent: intent as never };
+      selectResult = [{ status: 'draft', publishedAt: null }];
+      expect(await savePost(input)).toMatchObject({
+        success: true,
+        status: 'draft',
+      });
+      expect(updateSetArgs[0].status).toBe('draft');
+
+      expect(await savePost({ ...input, postId: null })).toMatchObject({
+        success: true,
+        status: 'draft',
+      });
+      expect(insertPostsValuesArgs[0].status).toBe('draft');
+    }
+  );
 
   it('저장하면 공개 목록 캐시를 바로 만료시킨다', async () => {
     selectResult = [{ publishedAt: null }];

@@ -169,11 +169,11 @@ async function updateLatestPost(
     if (!current) return null;
 
     // publishedAt은 클라이언트 입력을 신뢰하지 않고 DB 현재값 기준으로 결정한다.
-    // - published: 이미 있으면 유지, 없으면(첫 발행) 지금
-    // - draft: null
+    // - 이미 있으면 유지한다. 비공개로 바꾼 글도 다시 공개할 때 처음 발행일을 쓴다
+    // - 없으면 발행할 때(첫 발행) 지금으로 채운다
     const status = isPublishing ? 'published' : current.status;
     const publishedAt =
-      status === 'published' ? (current.publishedAt ?? new Date()) : null;
+      current.publishedAt ?? (status === 'published' ? new Date() : null);
 
     const saved = await updatePostWithTags(
       and(eq(posts.id, postId), eq(postVersion, current.version)),
