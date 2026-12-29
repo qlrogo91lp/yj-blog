@@ -118,6 +118,23 @@ describe('PublishAction', () => {
     expect(useNewPostStore.getState().status).toBe('draft');
   });
 
+  it('요청이 예외로 끝나도 창이 닫히고 알림이 뜨며 다시 발행할 수 있다', async () => {
+    vi.mocked(savePost)
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValueOnce(saved);
+    render(<PublishAction />);
+    await click(screen.getByRole('button', { name: '발행' }));
+    await click(dialogButton('발행'));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(toast.error).toHaveBeenCalledWith('저장에 실패했습니다');
+    expect(useNewPostStore.getState().content).toBe('<p>본문</p>');
+
+    await click(screen.getByRole('button', { name: '발행' }));
+    await click(dialogButton('발행'));
+    expect(push).toHaveBeenCalledWith('/posts/my-post');
+  });
+
   it('이미 공개된 글은 "완료"를 누르면 묻지 않고 저장한 뒤 글 화면으로 간다', async () => {
     vi.mocked(savePost).mockResolvedValue(saved);
     useNewPostStore.getState().setStatus('published');

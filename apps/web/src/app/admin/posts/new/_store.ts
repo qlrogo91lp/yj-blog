@@ -146,41 +146,47 @@ export const useNewPostStore = create<State & Action>((set, get) => ({
     // 첫 await 전에 잠근다 — 그 뒤에 잠그면 같은 순간의 두 호출이 모두 위 검사를 지난다
     set({ saveStatus: 'saving' });
 
-    // 동적 import: save-post.ts는 'use server' 파일로 db/index.ts(neon 호출)를 정적 참조하면
-    // DATABASE_URL 없는 Vitest 환경에서 스토어 import만으로도 크래시난다.
-    const { savePost } = await import('./_services/save-post');
-    const state = get();
-    const changeCountAtStart = state.changeCount;
-    const slug = state.slug || generateSlug(state.title);
+    try {
+      // 동적 import: save-post.ts는 'use server' 파일로 db/index.ts(neon 호출)를 정적 참조하면
+      // DATABASE_URL 없는 Vitest 환경에서 스토어 import만으로도 크래시난다.
+      const { savePost } = await import('./_services/save-post');
+      const state = get();
+      const changeCountAtStart = state.changeCount;
+      const slug = state.slug || generateSlug(state.title);
 
-    const result = await savePost({
-      postId: state.postId,
-      title: state.title,
-      slug,
-      content: state.content,
-      excerpt: state.excerpt,
-      metaTitle: state.metaTitle,
-      categoryId: state.categoryId,
-      seriesId: state.seriesId,
-      tagIds: state.tagIds,
-      thumbnailUrl: state.thumbnailUrl,
-      status,
-    });
-
-    if (result.success) {
-      set({
-        postId: result.postId,
+      const result = await savePost({
+        postId: state.postId,
+        title: state.title,
         slug,
-        status: result.status,
-        publishedAt: result.publishedAt,
-        savedChangeCount: changeCountAtStart,
-        saveStatus: 'saved',
-        lastSavedAt: new Date(),
+        content: state.content,
+        excerpt: state.excerpt,
+        metaTitle: state.metaTitle,
+        categoryId: state.categoryId,
+        seriesId: state.seriesId,
+        tagIds: state.tagIds,
+        thumbnailUrl: state.thumbnailUrl,
+        status,
       });
-      return { success: true, slug };
-    } else {
+
+      if (result.success) {
+        set({
+          postId: result.postId,
+          slug,
+          status: result.status,
+          publishedAt: result.publishedAt,
+          savedChangeCount: changeCountAtStart,
+          saveStatus: 'saved',
+          lastSavedAt: new Date(),
+        });
+        return { success: true, slug };
+      } else {
+        set({ saveStatus: 'error' });
+        return { success: false, error: result.error };
+      }
+    } catch {
+      // 연결 끊김·서버 오류·새 배포처럼 응답을 받지 못한 경우. 잠근 채 두면 다시 저장할 수 없다
       set({ saveStatus: 'error' });
-      return { success: false, error: result.error };
+      return { success: false, error: '저장에 실패했습니다' };
     }
   },
 }));

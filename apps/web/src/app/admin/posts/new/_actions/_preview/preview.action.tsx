@@ -33,7 +33,13 @@ export function PreviewDialogAction({ open, onOpenChange }: Props) {
           </DialogDescription>
         </DialogHeader>
         {/* 스크롤바 모양과 자리를 실제 글 화면(html)과 같게 둔다 */}
-        <div className="min-h-0 overflow-y-auto py-8 [scrollbar-color:var(--border)_transparent] [scrollbar-gutter:stable] [scrollbar-width:thin]">
+        {/* tabIndex로 창을 열 때 초점을 받아 방향키·PageDown·End가 바로 듣게 한다 */}
+        <div
+          role="region"
+          aria-label="미리보기 본문"
+          tabIndex={0}
+          className="min-h-0 overflow-y-auto py-8 outline-none [scrollbar-color:var(--border)_transparent] [scrollbar-gutter:stable] [scrollbar-width:thin] focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset"
+        >
           <ArticleContainer>
             <article>
               <h1 className="mb-6 text-4xl leading-tight font-bold sm:text-5xl">

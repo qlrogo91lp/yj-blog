@@ -287,3 +287,34 @@ describe('useNewPostStore submitPost 중복 요청', () => {
     expect(savePost).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('useNewPostStore submitPost 예외', () => {
+  beforeEach(() => {
+    useNewPostStore.getState().reset();
+    useNewPostStore.getState().setTitle('제목');
+    useNewPostStore.getState().setContent('<p>본문</p>');
+    vi.mocked(savePost).mockReset();
+  });
+
+  it('요청이 예외로 끝나면 실패를 돌려주고 잠금을 풀어 다시 저장할 수 있다', async () => {
+    vi.mocked(savePost)
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValueOnce({
+        success: true,
+        postId: 1,
+        status: 'draft',
+        publishedAt: null,
+      });
+
+    const failed = await useNewPostStore.getState().submitPost('draft');
+
+    expect(failed).toEqual({ success: false, error: '저장에 실패했습니다' });
+    expect(useNewPostStore.getState().saveStatus).toBe('error');
+    expect(useNewPostStore.getState().content).toBe('<p>본문</p>');
+    expect(selectIsDirty(useNewPostStore.getState())).toBe(true);
+
+    const retried = await useNewPostStore.getState().submitPost('draft');
+    expect(retried.success).toBe(true);
+    expect(useNewPostStore.getState().saveStatus).toBe('saved');
+  });
+});
