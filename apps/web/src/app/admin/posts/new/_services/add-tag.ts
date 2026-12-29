@@ -1,6 +1,7 @@
 'use server';
 
 import { revalidateTag } from 'next/cache';
+import { after } from 'next/server';
 import { eq } from 'drizzle-orm';
 import { db } from '@/db';
 import { CACHE_TAGS } from '@/db/cache-tags';
@@ -38,7 +39,9 @@ export async function addTag(name: string): Promise<CreateTagResult> {
       .values({ name: trimmed, slug })
       .returning({ id: tags.id, name: tags.name, slug: tags.slug });
 
-    revalidateTag(CACHE_TAGS.tags, 'max');
+    // 응답을 보낸 뒤 만료시킨다. 여기서 바로 만료시키면 편집 화면이 통째로 새로
+    // 받아져 쓰던 글이 사라진다.
+    after(() => revalidateTag(CACHE_TAGS.tags, { expire: 0 }));
     return { success: true, tag: newTag };
   } catch {
     return { success: false, error: '태그 생성에 실패했습니다' };
