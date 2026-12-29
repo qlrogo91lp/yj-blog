@@ -4,7 +4,7 @@ import { revalidatePath, revalidateTag } from 'next/cache';
 import bcrypt from 'bcryptjs';
 import { CACHE_TAGS } from '@/db/cache-tags';
 import { insertComment, selectCommentEmail } from '@/db/queries/comments';
-import { selectPostBySlug } from '@/db/queries/posts';
+import { selectPostById } from '@/db/queries/posts';
 import { sendCommentNotification } from '@/lib/discord';
 import { sendReplyNotification } from '@/lib/email';
 import { commentFormSchema } from '@/types/comment';
@@ -35,11 +35,12 @@ export async function addComment(
       content,
     });
 
-    const post = await selectPostBySlug(postSlug);
+    // postSlug는 브라우저가 보낸 값이라 알림의 주소는 DB에서 찾은 것을 쓴다
+    const post = await selectPostById(postId);
     if (post) {
       sendCommentNotification({
         postTitle: post.title,
-        postSlug,
+        postSlug: post.slug,
         authorName,
         content,
         isReply: !!parentId,
@@ -52,7 +53,7 @@ export async function addComment(
         await sendReplyNotification({
           to: parent.email,
           postTitle: post.title,
-          postSlug,
+          postSlug: post.slug,
           authorName,
           replyContent: content,
         }).catch(() => {});
