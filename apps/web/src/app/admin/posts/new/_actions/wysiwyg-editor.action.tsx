@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect } from 'react';
 import { CodeBlockLowlight } from '@tiptap/extension-code-block-lowlight';
 import { Color } from '@tiptap/extension-color';
 import { Highlight } from '@tiptap/extension-highlight';
@@ -34,9 +34,8 @@ export function WysiwygEditorAction() {
   const setContent = useNewPostStore((s) => s.setContent);
   const runEdit = useNewPostStore((s) => s.runEdit);
   const uploadPhoto = useNewPostStore((s) => s.uploadPhoto);
-  const content = useNewPostStore((s) => s.content);
+  const openCount = useNewPostStore((s) => s.openCount);
   const { setEditor, setUploadFiles } = useEditorContext();
-  const isInitialMount = useRef(true);
 
   const uploadAndInsert = useCallback(
     async (editorInstance: Editor, file: File, isCurrent: () => boolean) => {
@@ -190,7 +189,6 @@ export function WysiwygEditorAction() {
       TableHeader,
       Placeholder.configure({ placeholder: '내용을 입력하세요...' }),
     ],
-    content: content || '',
     editorProps: {
       attributes: {
         class:
@@ -231,17 +229,19 @@ export function WysiwygEditorAction() {
     };
   }, [editor, setEditor, setUploadFiles, startUpload]);
 
-  // content가 외부에서 변경되었을 때 (수정 페이지 초기화, 모드 전환 등) 에디터 내용 동기화.
+  // 글을 열 때마다 본문을 채우고 되돌리기 기록을 비운다. 기록이 남으면 끝까지 되돌렸을 때 채우기 전의 빈
+  // 본문이 저장되어 사진까지 지워지거나, 앞 본문에서 지운 문단이 새 본문에 들어온다.
   // emitUpdate: false — onUpdate를 타지 않게 해서 초기화가 dirty(changeCount)를 올리지 않도록 한다.
   useEffect(() => {
-    if (isInitialMount.current) {
-      isInitialMount.current = false;
-      return;
-    }
-    if (editor && content !== editor.getHTML()) {
-      editor.commands.setContent(content || '', { emitUpdate: false });
-    }
-  }, [content, editor]);
+    if (!editor) return;
+    const { content } = useNewPostStore.getState();
+    editor.commands.setContent(content, { emitUpdate: false });
+    // 플러그인을 모두 뺐다가 다시 넣으면 기록이 처음 상태로 돌아간다
+    const { state } = editor;
+    editor.view.updateState(
+      state.reconfigure({ plugins: [] }).reconfigure({ plugins: state.plugins })
+    );
+  }, [openCount, editor]);
 
   return (
     <>
