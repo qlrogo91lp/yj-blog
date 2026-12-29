@@ -8,5 +8,3 @@ allowBuilds:
   msw: true
   sharp: true
   unrs-resolver: true
-minimumReleaseAgeExclude:
-  - astro@7.3.1
