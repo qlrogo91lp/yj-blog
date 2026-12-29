@@ -17,6 +17,10 @@ type SavedPost = { id: number; slug: string; version: string };
  */
 export const postVersion = sql<string>`to_char(${posts.updatedAt}, 'YYYY-MM-DD"T"HH24:MI:SS.US')`;
 
+/** 글을 고칠 때 넣는 시각. 같은 밀리초에 두 번 고쳐도 버전이 겹치지 않게 이전 값보다 항상 크게 한다 */
+export const nextUpdatedAt = () =>
+  sql`greatest(${new Date().toISOString()}::timestamp, ${posts.updatedAt} + interval '1 millisecond')`;
+
 const savedColumns = { id: posts.id, slug: posts.slug, version: postVersion };
 
 /** 값이 없으면 빈 목록이 되는 한 열·두 열짜리 테이블 식. */
@@ -119,14 +123,9 @@ export async function updatePostWithTags(
   values: Partial<PostValues>,
   selection?: PostTagSelection
 ): Promise<SavedPost | null> {
-  const now = new Date().toISOString();
   const update = db
     .update(posts)
-    .set({
-      ...values,
-      // 같은 밀리초에 두 번 저장돼도 버전이 겹치지 않게 이전 값보다 항상 크게 한다
-      updatedAt: sql`greatest(${now}::timestamp, ${posts.updatedAt} + interval '1 millisecond')`,
-    })
+    .set({ ...values, updatedAt: nextUpdatedAt() })
     .where(where)
     .returning(savedColumns);
 

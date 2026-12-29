@@ -32,7 +32,10 @@ vi.mock('@/lib/r2', () => ({
 }));
 
 /** select().from().where().limit()이 최종적으로 이 배열을 resolve한다. (posts.publishedAt 조회) */
-let selectResult: { publishedAt: Date | null }[] = [];
+let selectResult: {
+  status?: 'draft' | 'published';
+  publishedAt: Date | null;
+}[] = [];
 /** cleanupOrphanImages의 select(postImages)...where()가 resolve할 행. */
 let postImagesRows: { id: number; key: string }[] = [];
 /** update().set()에 전달된 값을 검증용으로 수집한다. */
@@ -101,7 +104,7 @@ const baseInput = {
   content: '<p>본문</p>',
   categoryId: null,
   seriesId: null,
-  status: 'draft' as const,
+  intent: 'save' as const,
 };
 
 describe('savePost — publishedAt 결정 로직', () => {
@@ -121,11 +124,11 @@ describe('savePost — publishedAt 결정 로직', () => {
     selectFromArgs.length = 0;
   });
 
-  it('UPDATE + published + 기존 publishedAt이 있으면 그대로 유지한다', async () => {
+  it('UPDATE + 발행 + 기존 publishedAt이 있으면 그대로 유지한다', async () => {
     const existing = new Date('2026-01-01T00:00:00Z');
     selectResult = [{ publishedAt: existing }];
 
-    const result = await savePost({ ...baseInput, status: 'published' });
+    const result = await savePost({ ...baseInput, intent: 'publish' });
 
     expect(result.success).toBe(true);
     expect(updateSetArgs).toHaveLength(1);
@@ -135,11 +138,11 @@ describe('savePost — publishedAt 결정 로직', () => {
     }
   });
 
-  it('UPDATE + published + 기존 publishedAt이 null이면(첫 발행) 새 Date를 세팅한다', async () => {
+  it('UPDATE + 발행 + 기존 publishedAt이 null이면(첫 발행) 새 Date를 세팅한다', async () => {
     selectResult = [{ publishedAt: null }];
     const before = new Date();
 
-    const result = await savePost({ ...baseInput, status: 'published' });
+    const result = await savePost({ ...baseInput, intent: 'publish' });
 
     expect(result.success).toBe(true);
     expect(updateSetArgs).toHaveLength(1);
@@ -151,24 +154,44 @@ describe('savePost — publishedAt 결정 로직', () => {
     );
   });
 
-  it('UPDATE + draft면 기존 publishedAt 값과 무관하게 null로 세팅한다', async () => {
-    selectResult = [{ publishedAt: new Date('2026-01-01T00:00:00Z') }];
+  it('UPDATE + 비공개로 바꾼 글을 저장해도 기존 publishedAt을 지우지 않는다', async () => {
+    const existing = new Date('2026-01-01T00:00:00Z');
+    selectResult = [{ status: 'draft', publishedAt: existing }];
 
-    const result = await savePost({ ...baseInput, status: 'draft' });
+    const result = await savePost(baseInput);
 
     expect(result.success).toBe(true);
     expect(updateSetArgs).toHaveLength(1);
-    expect(updateSetArgs[0].publishedAt).toBeNull();
+    expect(updateSetArgs[0].publishedAt).toEqual(existing);
     if (result.success) {
-      expect(result.publishedAt).toBeNull();
+      expect(result.publishedAt).toEqual(existing);
     }
   });
+
+  it.each([undefined, null, 'published', 'PUBLISH', true])(
+    'intent가 %s이면 공개하지 않고 저장만 한다',
+    async (intent) => {
+      const input = { ...baseInput, intent: intent as never };
+      selectResult = [{ status: 'draft', publishedAt: null }];
+      expect(await savePost(input)).toMatchObject({
+        success: true,
+        status: 'draft',
+      });
+      expect(updateSetArgs[0].status).toBe('draft');
+
+      expect(await savePost({ ...input, postId: null })).toMatchObject({
+        success: true,
+        status: 'draft',
+      });
+      expect(insertPostsValuesArgs[0].status).toBe('draft');
+    }
+  );
 
   it('저장하면 공개 목록 캐시를 바로 만료시킨다', async () => {
     selectResult = [{ publishedAt: null }];
     vi.mocked(revalidateTag).mockClear();
 
-    await savePost({ ...baseInput, status: 'published' });
+    await savePost({ ...baseInput, intent: 'publish' });
 
     for (const tag of ['posts', 'series', 'tags']) {
       expect(revalidateTag).toHaveBeenCalledWith(tag, { expire: 0 });
@@ -178,17 +201,17 @@ describe('savePost — publishedAt 결정 로직', () => {
   it('UPDATE 대상 postId가 DB에 없으면 실패를 반환하고 updatePostWithTags를 호출하지 않는다', async () => {
     selectResult = [];
 
-    const result = await savePost({ ...baseInput, status: 'published' });
+    const result = await savePost({ ...baseInput, intent: 'publish' });
 
     expect(result).toEqual({ success: false, error: '글을 찾을 수 없습니다' });
     expect(updatePostWithTags).not.toHaveBeenCalled();
     expect(updateSetArgs).toHaveLength(0);
   });
 
-  it('postId가 없으면(INSERT) publishedAt은 posts.publishedAt 조회 없이 status로만 결정한다', async () => {
+  it('postId가 없으면(INSERT) publishedAt은 posts.publishedAt 조회 없이 intent로만 결정한다', async () => {
     const { postId: _postId, ...withoutPostId } = baseInput;
 
-    const result = await savePost({ ...withoutPostId, status: 'published' });
+    const result = await savePost({ ...withoutPostId, intent: 'publish' });
 
     expect(result.success).toBe(true);
     // cleanupOrphanImages가 INSERT 후 postImages를 조회하므로 db.select 자체는 호출되지만,
@@ -219,7 +242,7 @@ describe('savePost — contentFormat은 항상 html로 저장된다', () => {
   it('UPDATE 경로는 contentFormat을 html로 저장한다', async () => {
     selectResult = [{ publishedAt: null }];
 
-    const result = await savePost({ ...baseInput, status: 'draft' });
+    const result = await savePost(baseInput);
 
     expect(result.success).toBe(true);
     expect(updateSetArgs).toHaveLength(1);
@@ -229,7 +252,7 @@ describe('savePost — contentFormat은 항상 html로 저장된다', () => {
   it('INSERT 경로는 contentFormat을 html로 저장한다', async () => {
     const { postId: _postId, ...withoutPostId } = baseInput;
 
-    const result = await savePost({ ...withoutPostId, status: 'draft' });
+    const result = await savePost(withoutPostId);
 
     expect(result.success).toBe(true);
     expect(insertPostsValuesArgs).toHaveLength(1);
@@ -243,7 +266,6 @@ describe('savePost — contentFormat은 항상 html로 저장된다', () => {
     const { postId: _postId, ...withoutPostId } = baseInput;
     const inputWithForeignContentFormat = {
       ...withoutPostId,
-      status: 'draft' as const,
       contentFormat: 'markdown',
     };
 
@@ -306,6 +328,19 @@ describe('savePost — 저장 시점 고아 이미지 정리 (cleanupOrphanImage
     });
 
     expect(result.success).toBe(true);
+    expect(deleteR2Objects).not.toHaveBeenCalled();
+    expect(deleteTableArgs).not.toContain(postImages);
+  });
+
+  it('올렸지만 아직 본문에 넣지 않은 사진은 삭제하지 않는다', async () => {
+    selectResult = [{ publishedAt: null }];
+    postImagesRows = [{ id: 1, key: 'images/post-42/a.png' }];
+
+    await savePost({
+      ...baseInput,
+      unplacedPhotoUrl: 'https://pub.example.com/images/post-42/a.png',
+    });
+
     expect(deleteR2Objects).not.toHaveBeenCalled();
     expect(deleteTableArgs).not.toContain(postImages);
   });

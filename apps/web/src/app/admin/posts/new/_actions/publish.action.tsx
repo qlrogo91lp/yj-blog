@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { PublishConfirmDialog } from '../_components/publish-confirm-dialog';
-import { useNewPostStore } from '../_store';
+import { selectHasUnsaved, useNewPostStore } from '../_store';
+import { getStatusChangeMessage } from '../_utils/get-status-change-message';
 
 export function PublishAction() {
   const router = useRouter();
@@ -19,18 +20,31 @@ export function PublishAction() {
   const isPublished = status === 'published';
   const isSaving = saveStatus === 'saving';
 
-  const publish = async () => {
-    const result = await submitPost('published');
-    if (result.success) {
-      router.push(`/posts/${result.slug}`);
-    } else {
+  // 발행은 확인 창에서 확인했을 때만 한다. 공개된 글의 "완료"는 저장이라, 그 사이 비공개가 됐으면
+  // 다시 공개하지 않는다
+  const submit = async (intent: 'save' | 'publish') => {
+    const result = await submitPost(intent);
+    if (!result.success) {
       toast.error(result.error);
+      return;
     }
+    // 기다리는 사이 다른 글을 열었으면 그 화면에서 끌어내지 않는다
+    if (!result.isCurrent) return;
+    const message = getStatusChangeMessage(result.changedStatus);
+    if (message) toast.warning(message);
+    if (result.status !== 'published') return;
+    if (selectHasUnsaved(useNewPostStore.getState())) {
+      toast.warning(
+        '저장하는 동안 고친 내용이 남아 있어 글 화면으로 옮기지 않았습니다'
+      );
+      return;
+    }
+    router.push(`/posts/${result.slug}`);
   };
 
   const handleConfirm = async () => {
     setIsPublishing(true);
-    await publish();
+    await submit('publish');
     setIsPublishing(false);
     setIsConfirmOpen(false);
   };
@@ -39,7 +53,9 @@ export function PublishAction() {
     <>
       <Button
         size="sm"
-        onClick={isPublished ? publish : () => setIsConfirmOpen(true)}
+        onClick={
+          isPublished ? () => submit('save') : () => setIsConfirmOpen(true)
+        }
         disabled={isSaving || !title || !content}
       >
         {isPublished ? '완료' : '발행'}

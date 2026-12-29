@@ -28,17 +28,22 @@ export function SeoSectionAction() {
   const isSlugValid = slugPattern.test(slug);
 
   async function handleGenerate() {
+    const { openCount } = useNewPostStore.getState();
+    // 요약을 기다리는 사이 다른 글을 열었으면 그 글에 넣지 않는다
+    const isCurrent = () => useNewPostStore.getState().openCount === openCount;
     setIsGenerating(true);
     try {
       const { excerpt: generated } = await generateExcerpt(content);
+      if (!isCurrent()) return;
       setExcerpt(generated);
       toast.success('AI 요약을 생성했습니다');
     } catch (error) {
+      if (!isCurrent()) return;
       toast.error(
         error instanceof Error ? error.message : 'AI 요약 생성에 실패했습니다'
       );
     } finally {
-      setIsGenerating(false);
+      if (isCurrent()) setIsGenerating(false);
     }
   }
 

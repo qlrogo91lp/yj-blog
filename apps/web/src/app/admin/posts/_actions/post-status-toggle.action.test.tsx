@@ -1,4 +1,11 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import { toast } from 'sonner';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { editPostStatus } from '../_services/edit-post-status';
 import { PostStatusToggleAction } from './post-status-toggle.action';
@@ -34,17 +41,46 @@ describe('PostStatusToggleAction', () => {
     expect(screen.getByText('비공개')).toBeInTheDocument();
   });
 
-  it('켜면 published로 서버 액션을 호출한다', async () => {
+  it('켜면 편집 화면과 같은 창으로 묻고, 확인해야 발행한다', async () => {
     render(<PostStatusToggleAction postId={7} status="draft" />);
 
     fireEvent.click(screen.getByRole('switch'));
 
+    const dialog = screen.getByRole('dialog', { name: '지금 발행할까요?' });
+    expect(editPostStatus).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole('button', { name: '발행' }));
+
     await waitFor(() =>
-      expect(editPostStatus).toHaveBeenCalledWith(7, 'published')
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     );
+    expect(editPostStatus).toHaveBeenCalledExactlyOnceWith(7, 'published');
   });
 
-  it('끄면 draft로 서버 액션을 호출한다', async () => {
+  it('"취소"를 누르면 아무것도 바꾸지 않는다', () => {
+    render(<PostStatusToggleAction postId={7} status="draft" />);
+
+    fireEvent.click(screen.getByRole('switch'));
+    fireEvent.click(screen.getByRole('button', { name: '취소' }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(editPostStatus).not.toHaveBeenCalled();
+  });
+
+  it('응답이 끊기면 화면을 그대로 두고 알린다', async () => {
+    vi.mocked(editPostStatus).mockRejectedValue(new TypeError('Failed'));
+    render(<PostStatusToggleAction postId={7} status="published" />);
+
+    fireEvent.click(screen.getByRole('switch'));
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        '응답을 받지 못했습니다. 바뀌었을 수 있으니 새로 고침해 확인해 주세요'
+      )
+    );
+    expect(screen.getByRole('switch')).toBeInTheDocument();
+  });
+
+  it('끄면 묻지 않고 draft로 서버 액션을 호출한다', async () => {
     render(<PostStatusToggleAction postId={7} status="published" />);
 
     fireEvent.click(screen.getByRole('switch'));
