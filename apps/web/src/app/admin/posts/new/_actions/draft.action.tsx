@@ -4,7 +4,7 @@ import { Save } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { useNewPostStore } from '../_store';
-import { notifyStatusChange } from '../_utils/notify-status-change';
+import { getStatusChangeMessage } from '../_utils/get-status-change-message';
 
 export function DraftAction() {
   const status = useNewPostStore((s) => s.status);
@@ -15,8 +15,12 @@ export function DraftAction() {
   // 지금 발행 상태를 유지한 채 저장한다 — 저장이 발행이나 발행 취소로 동작하지 않도록.
   const handleClick = async () => {
     const result = await submitPost('save');
-    if (result.success) notifyStatusChange(result.changedStatus);
-    else toast.error(result.error);
+    if (!result.success) {
+      toast.error(result.error);
+      return;
+    }
+    const message = getStatusChangeMessage(result.changedStatus);
+    if (message) toast.warning(message);
   };
 
   return (

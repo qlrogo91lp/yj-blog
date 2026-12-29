@@ -1,8 +1,9 @@
 'use client';
 
 import { useEffect } from 'react';
+import { toast } from 'sonner';
 import { selectIsDirty, useNewPostStore } from '../_store';
-import { notifyStatusChange } from '../_utils/notify-status-change';
+import { getStatusChangeMessage } from '../_utils/get-status-change-message';
 
 const intervalMs = 30000;
 
@@ -26,7 +27,9 @@ export function AutoSaveProvider() {
 
     const timer = setTimeout(async () => {
       const result = await submitPost('save');
-      if (result.success) notifyStatusChange(result.changedStatus);
+      if (!result.success) return;
+      const message = getStatusChangeMessage(result.changedStatus);
+      if (message) toast.warning(message);
     }, intervalMs);
 
     return () => clearTimeout(timer);

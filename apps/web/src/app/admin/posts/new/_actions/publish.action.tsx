@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { PublishConfirmDialog } from '../_components/publish-confirm-dialog';
 import { selectHasUnsaved, useNewPostStore } from '../_store';
-import { notifyStatusChange } from '../_utils/notify-status-change';
+import { getStatusChangeMessage } from '../_utils/get-status-change-message';
 
 export function PublishAction() {
   const router = useRouter();
@@ -30,7 +30,8 @@ export function PublishAction() {
     }
     // 기다리는 사이 다른 글을 열었으면 그 화면에서 끌어내지 않는다
     if (!result.isCurrent) return;
-    notifyStatusChange(result.changedStatus);
+    const message = getStatusChangeMessage(result.changedStatus);
+    if (message) toast.warning(message);
     if (result.status !== 'published') return;
     if (selectHasUnsaved(useNewPostStore.getState())) {
       toast.warning(
