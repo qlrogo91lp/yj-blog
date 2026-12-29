@@ -1,11 +1,11 @@
 import { format } from 'date-fns';
 import { ko } from 'date-fns/locale';
 import { Badge } from '@/components/ui/badge';
-import type { Comment } from '@/types';
+import type { CommentView } from '@/types';
 import { DeleteCommentDialogAction } from '../_actions/delete-comment-dialog.action';
 
 type Props = {
-  reply: Comment;
+  reply: CommentView;
 };
 
 export function CommentReplyRow({ reply }: Props) {
