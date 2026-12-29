@@ -39,17 +39,5 @@ export function AutoSaveProvider() {
     import('../_services/upload-image').catch(() => {});
   }, []);
 
-  // 미저장 상태로 탭을 닫거나 새로고침하면 브라우저 경고를 띄운다.
-  // (Next.js 클라이언트 라우팅 이동은 잡지 못한다.)
-  useEffect(() => {
-    if (!isDirty) return;
-
-    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-    };
-    window.addEventListener('beforeunload', handleBeforeUnload);
-    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
-  }, [isDirty]);
-
   return null;
 }

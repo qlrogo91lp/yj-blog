@@ -160,23 +160,6 @@ describe('AutoSaveProvider', () => {
     expect(savePost).toHaveBeenCalledTimes(1);
   });
 
-  it('dirty일 때 beforeunload를 preventDefault한다', () => {
-    render(<AutoSaveProvider />);
-    act(() => {
-      useNewPostStore.getState().setTitle('제목');
-    });
-    const event = new Event('beforeunload', { cancelable: true });
-    window.dispatchEvent(event);
-    expect(event.defaultPrevented).toBe(true);
-  });
-
-  it('dirty가 아니면 beforeunload를 막지 않는다', () => {
-    render(<AutoSaveProvider />);
-    const event = new Event('beforeunload', { cancelable: true });
-    window.dispatchEvent(event);
-    expect(event.defaultPrevented).toBe(false);
-  });
-
   it('수동 저장이 진행 중이면 자동저장 타이머가 겹쳐 호출되지 않는다', async () => {
     let resolveSave: (
       v: Awaited<ReturnType<typeof savePost>>

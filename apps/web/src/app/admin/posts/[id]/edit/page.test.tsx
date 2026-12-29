@@ -78,6 +78,9 @@ vi.mock('../../new/_actions/wysiwyg-editor.action', () => ({
 vi.mock('../../new/_providers/editor.provider', () => ({
   EditorProvider: ({ children }: { children: React.ReactNode }) => children,
 }));
+vi.mock('../../new/_handlers/leave-guard.handler', () => ({
+  LeaveGuardHandler: () => null,
+}));
 vi.mock('../../new/_providers/auto-save.provider', () => ({
   AutoSaveProvider: () => null,
 }));
