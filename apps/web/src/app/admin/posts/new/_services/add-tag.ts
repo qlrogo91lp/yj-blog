@@ -1,11 +1,11 @@
 'use server';
 
 import { revalidateTag } from 'next/cache';
-import { auth } from '@clerk/nextjs/server';
 import { eq } from 'drizzle-orm';
 import { db } from '@/db';
 import { CACHE_TAGS } from '@/db/cache-tags';
 import { tags } from '@/db/schema';
+import { isAdmin } from '@/lib/admin-auth';
 import { generateSlug } from '@/lib/slugify';
 
 type CreateTagResult =
@@ -13,8 +13,7 @@ type CreateTagResult =
   | { success: false; error: string };
 
 export async function addTag(name: string): Promise<CreateTagResult> {
-  const { userId } = await auth();
-  if (!userId) return { success: false, error: '인증이 필요합니다' };
+  if (!(await isAdmin())) return { success: false, error: '인증이 필요합니다' };
 
   const trimmed = name.trim();
   if (!trimmed) return { success: false, error: '태그명을 입력해주세요' };

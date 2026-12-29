@@ -1,6 +1,27 @@
+import { NextResponse } from 'next/server';
 import { clerkMiddleware } from '@clerk/nextjs/server';
+import { isAdminUser } from '@/lib/admin-auth';
 
-export default clerkMiddleware();
+/**
+ * 관리자가 아니면 `/admin` 화면을 열기 전에 돌려보낸다. 화면과 server action도 저마다
+ * `@/lib/admin-auth`로 확인하므로 여기는 한 겹 더 두는 것이다.
+ *
+ * - 주소를 열 때: 홈으로 보낸다.
+ * - 화면 안에서 옮겨 갈 때(fetch): 401을 받으면 Next가 그 주소를 새로 연다. 오래 켜 둔 탭의
+ *   세션이 만료돼 있어도 새로 열면서 Clerk가 세션을 되살린다.
+ * - server action(POST): 여기서 막으면 화면에 이유가 나오지 않으므로 각 action이 거절한다.
+ */
+export default clerkMiddleware(async (auth, request) => {
+  if (!/^\/admin(\/|$)/.test(request.nextUrl.pathname)) return;
+  if (request.method === 'POST') return;
+
+  const { userId } = await auth();
+  if (isAdminUser(userId)) return;
+
+  return request.headers.get('sec-fetch-dest') === 'empty'
+    ? new NextResponse(null, { status: 401 })
+    : NextResponse.redirect(new URL('/', request.url));
+});
 
 /**
  * Clerk를 인증이 실제로 필요한 경로에만 적용한다.

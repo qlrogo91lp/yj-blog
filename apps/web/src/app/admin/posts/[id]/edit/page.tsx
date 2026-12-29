@@ -1,9 +1,9 @@
-import { notFound, redirect } from 'next/navigation';
-import { auth } from '@clerk/nextjs/server';
+import { notFound } from 'next/navigation';
 import { getCategories } from '@/db/queries/categories';
 import { selectPostById } from '@/db/queries/posts';
 import { selectSeriesList } from '@/db/queries/series';
 import { getAllTags, selectTagsByPostId } from '@/db/queries/tags';
+import { requireAdmin } from '@/lib/admin-auth';
 import { markdownToHtml } from '@/lib/markdown';
 import { CategorySelectorAction } from '../../new/_actions/category-selector.action';
 import { EditorToolbarAction } from '../../new/_actions/editor-toolbar.action';
@@ -23,8 +23,7 @@ type Props = {
 };
 
 export default async function EditPostPage({ params }: Props) {
-  const { userId } = await auth();
-  if (!userId) redirect('/sign-in');
+  await requireAdmin();
 
   const { id } = await params;
   const postId = Number(id);

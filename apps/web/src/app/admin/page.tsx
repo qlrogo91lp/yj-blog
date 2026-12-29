@@ -14,6 +14,7 @@ import {
   selectPopularPosts,
   selectTopReferrers,
 } from '@/db/queries/statistics';
+import { requireAdmin } from '@/lib/admin-auth';
 import { AdminPageHeader } from './_components/admin-page-header';
 import { DashboardRankList } from './_components/dashboard-rank-list';
 import { DashboardStatPanel } from './_components/dashboard-stat-panel';
@@ -28,6 +29,8 @@ type Props = {
 };
 
 export default async function AdminDashboardPage({ searchParams }: Props) {
+  await requireAdmin();
+
   const { days: daysParam } = await searchParams;
   const currentPeriod = daysParam ?? '7';
   const parsed = Number(currentPeriod);

@@ -1,9 +1,9 @@
 'use server';
 
 import { revalidateTag } from 'next/cache';
-import { auth } from '@clerk/nextjs/server';
 import { CACHE_TAGS } from '@/db/cache-tags';
 import { updateBlogSettings } from '@/db/queries/settings';
+import { isAdmin } from '@/lib/admin-auth';
 import type { BlogSettingsFormValues } from '../_actions/settings-form.action';
 
 type Result = { success: true } | { success: false; error: string };
@@ -11,8 +11,7 @@ type Result = { success: true } | { success: false; error: string };
 export async function editSettings(
   data: BlogSettingsFormValues
 ): Promise<Result> {
-  const { userId } = await auth();
-  if (!userId) {
+  if (!(await isAdmin())) {
     return { success: false, error: '인증이 필요합니다' };
   }
 

@@ -1,15 +1,14 @@
 'use server';
 
 import Anthropic from '@anthropic-ai/sdk';
-import { auth } from '@clerk/nextjs/server';
+import { isAdmin } from '@/lib/admin-auth';
 
 const MAX_CONTENT_LENGTH = 4000;
 
 export async function generateExcerpt(
   contentHtml: string
 ): Promise<{ excerpt: string }> {
-  const { userId } = await auth();
-  if (!userId) throw new Error('인증이 필요합니다');
+  if (!(await isAdmin())) throw new Error('인증이 필요합니다');
 
   const text = contentHtml
     .replace(/<[^>]+>/g, ' ')
