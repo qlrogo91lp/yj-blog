@@ -42,18 +42,23 @@ Writer 봇이 글을 **초안으로** 넣는 API다. 발행과 삭제는 없다.
 
 ### 경로
 
-| 요청                             | 하는 일                                                           | 성공 응답                           |
-| -------------------------------- | ----------------------------------------------------------------- | ----------------------------------- |
-| `GET /api/bot/posts`             | 글 목록. `status`(`draft`·`published`), `page`, `limit`(최대 100) | `200 { items, total, page, limit }` |
-| `POST /api/bot/posts`            | 초안 만들기                                                       | `201 { post }`                      |
-| `GET /api/bot/posts/:id`         | 초안 또는 발행된 글의 현재 내용과 `version`                       | `200 { post }`                      |
-| `PATCH /api/bot/posts/:id`       | 초안 고치기. 보낸 항목만 바꾼다                                   | `200 { post }`                      |
-| `POST /api/bot/posts/:id/images` | 초안에 사진 올리기. `multipart/form-data`의 `file`, `type`        | `201 { image: { url, type } }`      |
-| `GET /api/bot/categories`        | 카테고리 목록                                                     | `200 { categories }`                |
-| `GET /api/bot/tags`              | 태그 목록                                                         | `200 { tags }`                      |
-| `GET /api/bot/series`            | 시리즈 목록                                                       | `200 { series }`                    |
+| 요청                                       | 하는 일                                                           | 성공 응답                           |
+| ------------------------------------------ | ----------------------------------------------------------------- | ----------------------------------- |
+| `GET /api/bot/posts`                       | 글 목록. `status`(`draft`·`published`), `page`, `limit`(최대 100) | `200 { items, total, page, limit }` |
+| `POST /api/bot/posts`                      | 초안 만들기                                                       | `201 { post }`                      |
+| `GET /api/bot/posts/:id`                   | 초안 또는 발행된 글의 현재 내용과 `version`                       | `200 { post }`                      |
+| `PATCH /api/bot/posts/:id`                 | 초안 고치기. 보낸 항목만 바꾼다                                   | `200 { post }`                      |
+| `GET /api/bot/posts/:id/translations/en`   | 영어판의 현재 내용과 `version`                                    | `200 { translation }`               |
+| `POST /api/bot/posts/:id/translations/en`  | 영어 초안 만들기                                                  | `201 { translation }`               |
+| `PATCH /api/bot/posts/:id/translations/en` | 영어 초안 고치기. 보낸 항목만 바꾼다                              | `200 { translation }`               |
+| `POST /api/bot/posts/:id/images`           | 초안에 사진 올리기. `multipart/form-data`의 `file`, `type`        | `201 { image: { url, type } }`      |
+| `GET /api/bot/categories`                  | 카테고리 목록                                                     | `200 { categories }`                |
+| `GET /api/bot/tags`                        | 태그 목록                                                         | `200 { tags }`                      |
+| `GET /api/bot/series`                      | 시리즈 목록                                                       | `200 { series }`                    |
 
 만들기와 고치기의 응답 `post`는 `{ id, slug, status, version, editUrl }`이다. `editUrl`은 관리자 편집 화면 주소다.
+
+글 읽기와 글 목록의 응답에는 영어판의 상태가 `translations`로 들어 있다. 영어판이 없으면 `{ "en": null }`, 있으면 `{ "en": { "status": "draft" } }`(`draft` 또는 `published`)다.
 
 ### 초안 항목
 
@@ -84,12 +89,48 @@ curl -X POST https://yjlogs.com/api/bot/posts/42/images \
   -F "file=@photo.jpg" -F "type=content"
 ```
 
+### 영어판
+
+글 하나에 영어판을 붙인다. 위의 `/api/bot/posts` 주소는 한국어판 전용이고, 영어판은 `/api/bot/posts/:id/translations/en`을 쓴다. `:id`는 한국어판과 같은 글 번호다.
+
+| 항목            | 만들기 | 설명                                                                      |
+| --------------- | ------ | ------------------------------------------------------------------------- |
+| `title`         | 필수   | 영어 제목. 200자까지                                                      |
+| `content`       | 필수   | 영어 본문. 한국어판과 같은 규칙으로 안전하지 않은 내용을 지운다           |
+| `contentFormat` | 필수   | `markdown` 또는 `html`. 고칠 때도 `content`와 함께 보낸다                 |
+| `excerpt`       | -      | 영어 요약. 500자까지. 검색 결과의 설명으로 쓴다                           |
+| `metaTitle`     | -      | 영어 SEO 제목. 100자까지. 없으면 영어 제목을 쓴다                         |
+| `tags`          | -      | 영어판에만 붙는 태그 이름 목록. 한국어판의 태그는 바뀌지 않는다           |
+| `version`       | -      | 고칠 때 필수. 한국어판이 아니라 **영어판을** 읽거나 저장할 때 받은 값이다 |
+
+- slug, 썸네일, 카테고리, 시리즈는 한국어판과 함께 쓴다. `status`처럼 보내도 무시한다.
+- 한국어판이 발행된 글에도 영어 초안을 만들고 고칠 수 있다. 영어판이 발행된 뒤에는 읽기만 된다.
+- 만들기와 고치기의 응답 `translation`은 `{ postId, locale, status, version }`이다.
+- 사진은 한국어판에 올린 것을 쓴다. 한국어판을 읽어 본문에 있는 주소를 그대로 넣는다. 한국어판이 발행된 글에는 새 사진을 올릴 수 없다.
+
+```bash
+# 한국어판을 읽어 사진 주소를 확인하고, 영어 초안을 만든다
+curl https://yjlogs.com/api/bot/posts/42 \
+  -H "Authorization: Bearer $BLOG_BOT_API_KEY"
+
+curl -X POST https://yjlogs.com/api/bot/posts/42/translations/en \
+  -H "Authorization: Bearer $BLOG_BOT_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"title":"Title","content":"## Heading","contentFormat":"markdown","excerpt":"Summary","tags":["Seiko"]}'
+
+# 고칠 때는 영어판의 version을 보낸다
+curl -X PATCH https://yjlogs.com/api/bot/posts/42/translations/en \
+  -H "Authorization: Bearer $BLOG_BOT_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"version":"2026-12-29T01:23:45.678000","title":"New title"}'
+```
+
 ### 사진
 
 - JPEG, PNG, WebP, GIF, AVIF만 받는다. 형식은 파일 내용으로 확인한다. SVG는 받지 않는다.
 - 사진은 4MB, 요청 전체는 4.5MB까지다. Vercel이 4.5MB를 넘는 요청을 먼저 막으면 JSON 대신 `413 FUNCTION_PAYLOAD_TOO_LARGE`가 온다. 상태 코드 413으로 판단한다.
 - 초안을 만들고 → 사진을 올리고 → 받은 `url`을 본문이나 `thumbnailUrl`에 넣어 고친다. 사진을 올려도 `version`은 바뀌지 않는다.
-- 관리자 화면에서 저장하면 본문과 썸네일에 쓰이지 않은 사진은 지워진다. 올린 사진은 바로 본문에 넣는다.
+- 관리자 화면에서 저장하면 올린 지 24시간이 지났고 어떤 글의 어떤 언어판에서도 쓰지 않는 사진은 지워진다. 올린 사진은 바로 본문에 넣는다.
 
 ### 본문에 남는 것
 
@@ -108,7 +149,10 @@ curl -X POST https://yjlogs.com/api/bot/posts/42/images \
 | 400  | `invalid_request`, `category_not_found`, `series_not_found` | 입력이 잘못됐거나 없는 카테고리·시리즈 |
 | 401  | `missing_api_key`, `invalid_api_key`                        | 키가 없거나 틀림                       |
 | 404  | `post_not_found`                                            | 없는 글                                |
+| 404  | `translation_not_found`                                     | 글은 있지만 영어판이 없음              |
 | 409  | `post_published`                                            | 발행된 글이라 바꿀 수 없음             |
+| 409  | `translation_published`                                     | 발행된 영어판이라 바꿀 수 없음         |
+| 409  | `translation_exists`                                        | 이미 영어판이 있음. 읽고 고친다        |
 | 409  | `version_conflict`                                          | 읽은 뒤 글이 바뀜. 다시 읽고 고친다    |
 | 409  | `slug_conflict`                                             | 이미 쓰는 slug                         |
 | 413  | `payload_too_large`                                         | 사진이나 요청이 너무 큼                |
@@ -149,13 +193,14 @@ pnpm exec drizzle-kit studio  # DB 데이터 GUI로 확인
 
 ## DB 스키마
 
-| 테이블       | 설명                                                                                                                       |
-| ------------ | -------------------------------------------------------------------------------------------------------------------------- |
-| `posts`      | 블로그 글. slug 기반 URL, draft/published 상태, 조회수, 썸네일, SEO 메타(metaTitle, metaDescription), markdown/html 콘텐츠 |
-| `categories` | 글 분류 (1:N). slug 기반 URL, 설명 필드                                                                                    |
-| `comments`   | 비밀번호(bcrypt) 기반 댓글. parentId로 대댓글 지원, 소프트 삭제(isDeleted)                                                 |
+| 테이블              | 설명                                                                                                                                             |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `posts`             | 블로그 글. slug 기반 URL, draft/published 상태, 조회수, 썸네일, SEO 메타(metaTitle, metaDescription), markdown/html 콘텐츠                       |
+| `post_translations` | 글의 영어판. 제목, 본문, 요약, 태그, 발행 상태, 조회수를 한국어판(`posts`)과 따로 갖는다. slug, 썸네일, 카테고리, 시리즈, 사진, 댓글은 함께 쓴다 |
+| `categories`        | 글 분류 (1:N). slug 기반 URL, 설명 필드, 영어 글에 보이는 이름(`name_en`)                                                                        |
+| `comments`          | 비밀번호(bcrypt) 기반 댓글. parentId로 대댓글 지원, 소프트 삭제(isDeleted)                                                                       |
 
-**관계**: categories 1:N posts, posts 1:N comments, comments 셀프 참조(parentId → 대댓글)
+**관계**: categories 1:N posts, posts 1:N post_translations(언어마다 하나), posts 1:N comments, comments 셀프 참조(parentId → 대댓글)
 
 ## 프로젝트 구조
 
@@ -170,6 +215,7 @@ src/
 │   │   ├── posts/
 │   │   │   ├── page.tsx                    # 글 목록
 │   │   │   └── [slug]/page.tsx             # 글 상세 + 댓글
+│   │   ├── en/posts/[slug]/page.tsx        # 영어 글 상세 (화면 조각은 posts/[slug]의 것을 쓴다)
 │   │   └── categories/[slug]/page.tsx      # 카테고리별 글 목록
 │   │
 │   └── admin/                              # 관리자 페이지
