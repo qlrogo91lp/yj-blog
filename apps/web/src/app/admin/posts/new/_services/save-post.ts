@@ -1,6 +1,5 @@
 'use server';
 
-import { auth } from '@clerk/nextjs/server';
 import { and, eq } from 'drizzle-orm';
 import { db } from '@/db';
 import {
@@ -9,6 +8,7 @@ import {
   updatePostWithTags,
 } from '@/db/queries/post-with-tags';
 import { posts } from '@/db/schema';
+import { isAdmin } from '@/lib/admin-auth';
 import { cleanupOrphanImages } from '@/lib/cleanup-post-images';
 import { findConstraint } from '@/lib/db-error';
 import { revalidatePostCaches } from '@/lib/revalidate-posts';
@@ -41,8 +41,7 @@ type SavePostResult =
   | { success: false; error: string };
 
 export async function savePost(input: SavePostInput): Promise<SavePostResult> {
-  const { userId } = await auth();
-  if (!userId) {
+  if (!(await isAdmin())) {
     return { success: false, error: '인증이 필요합니다' };
   }
 

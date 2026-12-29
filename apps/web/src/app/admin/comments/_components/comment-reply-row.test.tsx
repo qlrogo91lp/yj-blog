@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import type { Comment } from '@/types';
+import type { CommentView } from '@/types';
 import { CommentReplyRow } from './comment-reply-row';
 
 vi.mock('../_actions/delete-comment-dialog.action', () => ({
@@ -9,19 +9,15 @@ vi.mock('../_actions/delete-comment-dialog.action', () => ({
   ),
 }));
 
-function makeReply(overrides: Partial<Comment> = {}): Comment {
+function makeReply(overrides: Partial<CommentView> = {}): CommentView {
   return {
     id: 2,
     postId: 1,
-    parentId: 1,
     authorName: '운영자블로그',
-    email: null,
-    passwordHash: 'hash',
     content: '답글 내용',
     isDeleted: false,
     isAuthor: true,
     createdAt: new Date('2026-08-20T00:00:00Z'),
-    updatedAt: new Date('2026-08-20T00:00:00Z'),
     ...overrides,
   };
 }

@@ -14,6 +14,7 @@ import {
   selectStatsSummary,
 } from '@/db/queries/daily-stats';
 import { selectPopularPosts } from '@/db/queries/statistics';
+import { requireAdmin } from '@/lib/admin-auth';
 import { AdminPageHeader } from '../_components/admin-page-header';
 import { StatsChart } from '../_components/stats-chart';
 import { PeriodFilterAction } from './_actions/period-filter.action';
@@ -27,6 +28,8 @@ type Props = {
 };
 
 export default async function AdminStatisticsPage({ searchParams }: Props) {
+  await requireAdmin();
+
   const { days: daysParam } = await searchParams;
   const currentPeriod = daysParam ?? '30';
   const parsed = Number(currentPeriod);

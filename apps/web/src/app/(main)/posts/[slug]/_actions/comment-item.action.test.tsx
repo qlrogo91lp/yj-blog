@@ -19,15 +19,11 @@ function makeComment(
   return {
     id: 1,
     postId: 1,
-    parentId: null,
     authorName: '홍길동',
-    email: null,
-    passwordHash: 'hash',
     content: '댓글 내용',
     isDeleted: false,
     isAuthor: false,
     createdAt: new Date('2026-08-20T00:00:00Z'),
-    updatedAt: new Date('2026-08-20T00:00:00Z'),
     replies: [],
     ...overrides,
   };

@@ -15,6 +15,7 @@ import {
   selectPostDailyViews,
   selectReferrersByPost,
 } from '@/db/queries/statistics';
+import { requireAdmin } from '@/lib/admin-auth';
 import { PostDailyChart } from './_components/post-daily-chart';
 
 type Props = {
@@ -31,6 +32,8 @@ function formatReferrer(referrer: string) {
 }
 
 export default async function PostStatsPage({ params }: Props) {
+  await requireAdmin();
+
   const { id } = await params;
   const postId = Number(id);
 

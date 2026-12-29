@@ -1,7 +1,10 @@
 'use server';
 
 import bcrypt from 'bcryptjs';
-import { selectCommentById, softDeleteComment } from '@/db/queries/comments';
+import {
+  selectCommentPasswordHash,
+  softDeleteComment,
+} from '@/db/queries/comments';
 import { type PostLocale, toPostLocale } from '@/lib/post-locale';
 import { revalidatePostComments } from '@/lib/revalidate-posts';
 import { createCommentPasswordSchema } from '@/types/comment';
@@ -23,7 +26,7 @@ export async function removeComment(
     return { success: false, error: parsed.error.issues[0].message };
   }
 
-  const comment = await selectCommentById(commentId);
+  const comment = await selectCommentPasswordHash(commentId);
   if (!comment) return { success: false, error: copy.commentNotFound };
 
   const isValid = await bcrypt.compare(

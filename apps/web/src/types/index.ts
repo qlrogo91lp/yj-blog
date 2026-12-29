@@ -18,6 +18,7 @@ export { postFormSchema } from './post';
 
 export type {
   Comment,
+  CommentView,
   CommentWithReplies,
   AdminCommentThread,
   CommentFormValues,

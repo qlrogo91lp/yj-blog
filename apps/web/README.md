@@ -219,7 +219,7 @@ src/
 │   │   └── categories/[slug]/page.tsx      # 카테고리별 글 목록
 │   │
 │   └── admin/                              # 관리자 페이지
-│       ├── layout.tsx                      # Clerk auth 체크, AdminSidebar
+│       ├── layout.tsx                      # 관리자 확인, AdminSidebar
 │       ├── page.tsx                        # 대시보드
 │       ├── posts/
 │       │   ├── page.tsx                    # 글 관리 목록
@@ -266,7 +266,7 @@ e2e/                                        # Playwright E2E 테스트
 - **입력 검증** → Zod 스키마로 Server Action 진입 시 검증 (`types/` 폼 스키마 재사용)
 - **전역 클라이언트 상태** → Zustand (UI 상태, 모달, 에디터 임시 데이터 등)
 - **서버 상태 캐싱** → TanStack Query (필요 시 — 실시간 데이터, 낙관적 업데이트 등)
-- **관리자 Actions** → 내부에서 Clerk `auth()` 재검증
+- **관리자 화면·Actions·API** → 저마다 데이터를 읽거나 일을 하기 전에 `lib/admin-auth.ts`로 관리자인지 확인 (화면 `requireAdmin()`, 그 외 `isAdmin()`). 빠뜨리면 `app/admin/admin-auth.test.ts`가 실패한다
 - **댓글 Actions** → bcrypt로 비밀번호 검증 후 처리
 - **캐시 무효화** → `revalidatePath()` / `revalidateTag()`
 

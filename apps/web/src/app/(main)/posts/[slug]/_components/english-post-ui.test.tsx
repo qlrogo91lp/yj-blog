@@ -28,15 +28,11 @@ function makeComment(
   return {
     id: 1,
     postId: 1,
-    parentId: null,
     authorName: 'Alex',
-    email: null,
-    passwordHash: 'hash',
     content: 'What is the lug width?',
     isDeleted: false,
     isAuthor: false,
     createdAt: new Date('2026-12-28T14:05:00'),
-    updatedAt: new Date('2026-12-28T14:05:00'),
     replies: [],
     ...overrides,
   };
@@ -169,11 +165,10 @@ describe('영어 글 댓글', () => {
         replies: [
           makeComment({
             id: 2,
-            parentId: 1,
             isAuthor: true,
             authorName: 'YJlogs',
           }),
-          makeComment({ id: 3, parentId: 1, isDeleted: true }),
+          makeComment({ id: 3, isDeleted: true }),
         ],
       }),
     ]);

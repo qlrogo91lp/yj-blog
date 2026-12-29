@@ -2,10 +2,13 @@ import {
   getAllCommentsForAdmin,
   getPendingReplyCount,
 } from '@/db/queries/comments';
+import { requireAdmin } from '@/lib/admin-auth';
 import { AdminPageHeader } from '../_components/admin-page-header';
 import { CommentCardAction } from './_actions/comment-card.action';
 
 export default async function AdminCommentsPage() {
+  await requireAdmin();
+
   const [{ comments, total }, pendingCount] = await Promise.all([
     getAllCommentsForAdmin(),
     getPendingReplyCount(),
