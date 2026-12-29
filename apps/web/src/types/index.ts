@@ -25,8 +25,8 @@ export type {
   AdminReplyFormValues,
 } from './comment';
 export {
-  commentFormSchema,
-  commentPasswordSchema,
+  createCommentFormSchema,
+  createCommentPasswordSchema,
   adminReplyFormSchema,
 } from './comment';
 

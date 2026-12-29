@@ -1,22 +1,26 @@
 'use server';
 
-import { revalidatePath, revalidateTag } from 'next/cache';
 import bcrypt from 'bcryptjs';
-import { CACHE_TAGS } from '@/db/cache-tags';
 import { insertComment, selectCommentById } from '@/db/queries/comments';
 import { selectPostBySlug } from '@/db/queries/posts';
 import { sendCommentNotification } from '@/lib/discord';
 import { sendReplyNotification } from '@/lib/email';
-import { commentFormSchema } from '@/types/comment';
+import { type PostLocale, toPostLocale } from '@/lib/post-locale';
+import { revalidatePostComments } from '@/lib/revalidate-posts';
+import { createCommentFormSchema } from '@/types/comment';
+import { postCopy } from '../_utils/post-copy';
 
 type Result = { success: true } | { success: false; error: string };
 
 export async function addComment(
   postId: number,
   postSlug: string,
-  formData: unknown
+  formData: unknown,
+  locale: PostLocale
 ): Promise<Result> {
-  const parsed = commentFormSchema.safeParse(formData);
+  // 브라우저가 보낸 값이라 타입대로 온다고 믿지 않는다
+  const safeLocale = toPostLocale(locale);
+  const parsed = createCommentFormSchema(safeLocale).safeParse(formData);
   if (!parsed.success) {
     return { success: false, error: parsed.error.issues[0].message };
   }
@@ -59,12 +63,9 @@ export async function addComment(
       }
     }
 
-    // selectCommentsByPostId가 unstable_cache로 감싸져 있어 revalidatePath만으로는
-    // 캐시 엔트리가 무효화되지 않는다. 태그 무효화가 반드시 함께 필요하다.
-    revalidateTag(CACHE_TAGS.comments, 'max');
-    revalidatePath(`/posts/${postSlug}`);
+    revalidatePostComments(postSlug);
     return { success: true };
   } catch {
-    return { success: false, error: '댓글 작성에 실패했습니다' };
+    return { success: false, error: postCopy[safeLocale].commentFailed };
   }
 }

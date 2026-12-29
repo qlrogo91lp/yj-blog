@@ -1,15 +1,20 @@
+import type { PostLocale } from '@/lib/post-locale';
 import type { CommentWithReplies } from '@/types';
 import { CommentItemAction } from '../_actions/comment-item.action';
+import { postCopy } from '../_utils/post-copy';
 
 type Props = {
   comments: CommentWithReplies[];
   postSlug: string;
+  locale: PostLocale;
 };
 
-export function CommentList({ comments, postSlug }: Props) {
+export function CommentList({ comments, postSlug, locale }: Props) {
   if (comments.length === 0) {
     return (
-      <p className="text-sm text-muted-foreground">아직 댓글이 없습니다.</p>
+      <p className="text-sm text-muted-foreground">
+        {postCopy[locale].noComments}
+      </p>
     );
   }
 
@@ -20,6 +25,7 @@ export function CommentList({ comments, postSlug }: Props) {
           key={comment.id}
           comment={comment}
           postSlug={postSlug}
+          locale={locale}
         />
       ))}
     </div>

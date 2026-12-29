@@ -1,9 +1,12 @@
 'use client';
 
 import { type RefObject, useEffect } from 'react';
+import type { PostLocale } from '@/lib/post-locale';
+import { postCopy } from '../_utils/post-copy';
 
 type Props = {
   containerRef: RefObject<HTMLElement | null>;
+  locale: PostLocale;
 };
 
 /**
@@ -11,11 +14,12 @@ type Props = {
  * 마운트 후 [data-gallery]를 찾아 좌우 버튼을 덧붙이는 점진적 향상으로 처리한다.
  * JS가 없어도 CSS scroll-snap으로 스크롤 자체는 동작한다.
  */
-export function GalleryNavHandler({ containerRef }: Props) {
+export function GalleryNavHandler({ containerRef, locale }: Props) {
   useEffect(() => {
     const root = containerRef.current;
     if (!root) return;
 
+    const copy = postCopy[locale];
     const cleanups: (() => void)[] = [];
 
     root.querySelectorAll<HTMLElement>('[data-gallery]').forEach((gallery) => {
@@ -29,7 +33,7 @@ export function GalleryNavHandler({ containerRef }: Props) {
         button.type = 'button';
         button.setAttribute(
           'aria-label',
-          direction === 'prev' ? '이전 사진' : '다음 사진'
+          direction === 'prev' ? copy.previousPhoto : copy.nextPhoto
         );
         button.className = [
           'absolute top-1/2 z-10 flex size-10 -translate-y-1/2 items-center justify-center',
@@ -92,7 +96,7 @@ export function GalleryNavHandler({ containerRef }: Props) {
     });
 
     return () => cleanups.forEach((fn) => fn());
-  }, [containerRef]);
+  }, [containerRef, locale]);
 
   return null;
 }

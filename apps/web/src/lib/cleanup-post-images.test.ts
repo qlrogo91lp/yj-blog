@@ -142,13 +142,11 @@ describe('쓰는 사진은 지우지 않는다', () => {
 
   it('다른 글이 쓰는 사진도 남는다', async () => {
     await addImage('images/shared.png');
-    await db
-      .insert(posts)
-      .values({
-        title: '다른 글',
-        slug: 'other',
-        content: img('images/shared.png'),
-      });
+    await db.insert(posts).values({
+      title: '다른 글',
+      slug: 'other',
+      content: img('images/shared.png'),
+    });
 
     await saveKorean('<p>본문</p>');
 
