@@ -5,7 +5,7 @@ import { auth } from '@clerk/nextjs/server';
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
 import { CACHE_TAGS } from '@/db/cache-tags';
-import { insertComment, selectCommentById } from '@/db/queries/comments';
+import { insertComment, selectCommentEmail } from '@/db/queries/comments';
 import { selectPostBySlug } from '@/db/queries/posts';
 import { getBlogSettings } from '@/db/queries/settings';
 import { sendReplyNotification } from '@/lib/email';
@@ -46,7 +46,7 @@ export async function addAdminReply(
 
     const [post, parent] = await Promise.all([
       selectPostBySlug(postSlug),
-      selectCommentById(parentId),
+      selectCommentEmail(parentId),
     ]);
 
     if (post && parent?.email) {

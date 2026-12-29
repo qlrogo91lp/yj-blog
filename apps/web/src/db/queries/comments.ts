@@ -4,13 +4,28 @@ import { alias } from 'drizzle-orm/pg-core';
 import { db } from '@/db';
 import { CACHE_TAGS } from '@/db/cache-tags';
 import { comments, posts } from '@/db/schema';
-import type { AdminCommentThread, Comment, CommentWithReplies } from '@/types';
+import type {
+  AdminCommentThread,
+  CommentView,
+  CommentWithReplies,
+} from '@/types';
+
+// 화면에 넘기는 칸. 여기에 더한 칸은 브라우저까지 나간다
+const commentViewColumns = {
+  id: comments.id,
+  postId: comments.postId,
+  authorName: comments.authorName,
+  content: comments.content,
+  isDeleted: comments.isDeleted,
+  isAuthor: comments.isAuthor,
+  createdAt: comments.createdAt,
+};
 
 async function selectCommentsByPostIdUncached(
   postId: number
 ): Promise<CommentWithReplies[]> {
   const allComments = await db
-    .select()
+    .select({ comment: commentViewColumns, parentId: comments.parentId })
     .from(comments)
     .where(eq(comments.postId, postId))
     .orderBy(comments.createdAt);
@@ -18,16 +33,16 @@ async function selectCommentsByPostIdUncached(
   const map = new Map<number, CommentWithReplies>();
   const roots: CommentWithReplies[] = [];
 
-  for (const c of allComments) {
-    map.set(c.id, { ...c, replies: [] });
+  for (const { comment } of allComments) {
+    map.set(comment.id, { ...comment, replies: [] });
   }
 
-  for (const c of allComments) {
-    const node = map.get(c.id)!;
-    if (c.parentId === null) {
+  for (const { comment, parentId } of allComments) {
+    const node = map.get(comment.id)!;
+    if (parentId === null) {
       roots.push(node);
     } else {
-      map.get(c.parentId)?.replies.push(node);
+      map.get(parentId)?.replies.push(node);
     }
   }
 
@@ -43,7 +58,7 @@ export async function selectCommentsByPostId(
 ): Promise<CommentWithReplies[]> {
   return unstable_cache(
     () => selectCommentsByPostIdUncached(postId),
-    ['comments-by-post', String(postId)],
+    ['comments-by-post-v2', String(postId)],
     { tags: [CACHE_TAGS.comments] }
   )();
 }
@@ -59,31 +74,41 @@ export async function insertComment(data: {
   passwordHash: string;
   content: string;
   isAuthor?: boolean;
-}): Promise<Comment> {
+}): Promise<void> {
+  await db.insert(comments).values({
+    postId: data.postId,
+    parentId: data.parentId ?? null,
+    authorName: data.authorName,
+    email: data.email ?? null,
+    passwordHash: data.passwordHash,
+    content: data.content,
+    isAuthor: data.isAuthor ?? false,
+  });
+}
+
+/**
+ * 비밀번호 확인용 조회 (서버 전용)
+ */
+export async function selectCommentPasswordHash(
+  commentId: number
+): Promise<{ passwordHash: string } | undefined> {
   const result = await db
-    .insert(comments)
-    .values({
-      postId: data.postId,
-      parentId: data.parentId ?? null,
-      authorName: data.authorName,
-      email: data.email ?? null,
-      passwordHash: data.passwordHash,
-      content: data.content,
-      isAuthor: data.isAuthor ?? false,
-    })
-    .returning();
+    .select({ passwordHash: comments.passwordHash })
+    .from(comments)
+    .where(eq(comments.id, commentId))
+    .limit(1);
 
   return result[0];
 }
 
 /**
- * 특정 댓글 단건 조회 (비밀번호 검증용)
+ * 답글 알림 메일용 조회 (서버 전용)
  */
-export async function selectCommentById(
+export async function selectCommentEmail(
   commentId: number
-): Promise<Comment | undefined> {
+): Promise<{ email: string | null } | undefined> {
   const result = await db
-    .select()
+    .select({ email: comments.email })
     .from(comments)
     .where(eq(comments.id, commentId))
     .limit(1);
@@ -115,7 +140,7 @@ export const getAllCommentsForAdmin = unstable_cache(
     const [topLevelRows, totalResult] = await Promise.all([
       db
         .select({
-          comment: comments,
+          comment: commentViewColumns,
           postTitle: posts.title,
           postSlug: posts.slug,
         })
@@ -135,17 +160,20 @@ export const getAllCommentsForAdmin = unstable_cache(
     const replyRows =
       topLevelIds.length > 0
         ? await db
-            .select()
+            .select({
+              comment: commentViewColumns,
+              parentId: comments.parentId,
+            })
             .from(comments)
             .where(inArray(comments.parentId, topLevelIds))
             .orderBy(comments.createdAt)
         : [];
 
-    const repliesByParent = new Map<number, Comment[]>();
-    for (const reply of replyRows) {
-      const list = repliesByParent.get(reply.parentId!) ?? [];
-      list.push(reply);
-      repliesByParent.set(reply.parentId!, list);
+    const repliesByParent = new Map<number, CommentView[]>();
+    for (const { comment, parentId } of replyRows) {
+      const list = repliesByParent.get(parentId!) ?? [];
+      list.push(comment);
+      repliesByParent.set(parentId!, list);
     }
 
     return {
@@ -158,7 +186,7 @@ export const getAllCommentsForAdmin = unstable_cache(
       total: totalResult[0].total,
     };
   },
-  ['admin-comments-list'],
+  ['admin-comments-list-v2'],
   { tags: [CACHE_TAGS.comments] }
 );
 

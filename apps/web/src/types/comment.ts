@@ -5,16 +5,31 @@ import type { comments } from '@/db/schema';
 // DB row 타입 (Drizzle 추론)
 export type Comment = InferSelectModel<typeof comments>;
 
+type CommentViewKey =
+  | 'id'
+  | 'postId'
+  | 'authorName'
+  | 'content'
+  | 'isDeleted'
+  | 'isAuthor'
+  | 'createdAt';
+
+// 화면(클라이언트 컴포넌트)에 넘기는 댓글. 나머지 칸을 never로 막아
+// DB row(Comment)를 그대로 넘기면 타입 오류가 난다
+export type CommentView = Pick<Comment, CommentViewKey> & {
+  [K in Exclude<keyof Comment, CommentViewKey>]?: never;
+};
+
 // 대댓글을 포함한 트리 구조
-export type CommentWithReplies = Comment & {
+export type CommentWithReplies = CommentView & {
   replies: CommentWithReplies[];
 };
 
 // 관리자 댓글 스레드 — 최상위 댓글과 그에 속한 답글들, post 정보 포함
-export type AdminCommentThread = Comment & {
+export type AdminCommentThread = CommentView & {
   postTitle: string;
   postSlug: string;
-  replies: Comment[];
+  replies: CommentView[];
 };
 
 // 댓글 작성 폼 스키마 (password는 평문 — actions에서 bcrypt 해싱)

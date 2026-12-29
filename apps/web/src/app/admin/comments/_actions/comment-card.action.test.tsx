@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import type { AdminCommentThread, Comment } from '@/types';
+import type { AdminCommentThread, CommentView } from '@/types';
 import { CommentCardAction } from './comment-card.action';
 
 vi.mock('./comment-reply-form.action', () => ({
@@ -12,7 +12,7 @@ vi.mock('./delete-comment-dialog.action', () => ({
   ),
 }));
 vi.mock('../_components/comment-reply-row', () => ({
-  CommentReplyRow: ({ reply }: { reply: Comment }) => (
+  CommentReplyRow: ({ reply }: { reply: CommentView }) => (
     <div data-testid={`reply-${reply.id}`}>{reply.content}</div>
   ),
 }));
@@ -23,15 +23,11 @@ function makeThread(
   return {
     id: 1,
     postId: 10,
-    parentId: null,
     authorName: '홍길동',
-    email: null,
-    passwordHash: 'hash',
     content: '댓글 내용',
     isDeleted: false,
     isAuthor: false,
     createdAt: new Date('2026-08-20T00:00:00Z'),
-    updatedAt: new Date('2026-08-20T00:00:00Z'),
     postTitle: '테스트 글',
     postSlug: 'test-post',
     replies: [],
@@ -39,19 +35,15 @@ function makeThread(
   };
 }
 
-function makeReply(overrides: Partial<Comment> = {}): Comment {
+function makeReply(overrides: Partial<CommentView> = {}): CommentView {
   return {
     id: 2,
     postId: 10,
-    parentId: 1,
     authorName: '운영자',
-    email: null,
-    passwordHash: 'hash',
     content: '답글',
     isDeleted: false,
     isAuthor: true,
     createdAt: new Date('2026-08-20T00:00:00Z'),
-    updatedAt: new Date('2026-08-20T00:00:00Z'),
     ...overrides,
   };
 }
