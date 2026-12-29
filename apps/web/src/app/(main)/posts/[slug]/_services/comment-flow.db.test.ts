@@ -64,6 +64,17 @@ describe('댓글 쓰기와 삭제', () => {
     expect(sendReplyNotification).not.toHaveBeenCalled();
   });
 
+  it('지워진 댓글에 답글이 달리면 알리지 않는다', async () => {
+    const email = 'parent@example.com';
+    await addComment(postId, 'post', { ...input, email });
+    const [parent] = await readComments();
+    await removeComment(parent.id, 'post', { password: 'secret' });
+
+    const reply = { ...input, parentId: parent.id };
+    expect(await addComment(postId, 'post', reply)).toEqual({ success: true });
+    expect(sendReplyNotification).not.toHaveBeenCalled();
+  });
+
   it('비밀번호가 맞을 때만 지운다', async () => {
     await addComment(postId, 'post', input);
     const [comment] = await readComments();

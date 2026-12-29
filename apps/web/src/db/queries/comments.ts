@@ -118,7 +118,7 @@ export async function selectCommentPasswordHash(
 }
 
 /**
- * 답글 알림 메일용 조회 (서버 전용)
+ * 답글 알림 메일용 조회 (서버 전용). 지운 댓글의 주소는 돌려주지 않는다
  */
 export async function selectCommentEmail(
   commentId: number
@@ -126,7 +126,7 @@ export async function selectCommentEmail(
   const result = await db
     .select({ email: comments.email })
     .from(comments)
-    .where(eq(comments.id, commentId))
+    .where(and(eq(comments.id, commentId), eq(comments.isDeleted, false)))
     .limit(1);
 
   return result[0];
