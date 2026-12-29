@@ -143,44 +143,72 @@ export const useNewPostStore = create<State & Action>((set, get) => ({
     if (get().saveStatus === 'saving') {
       return { success: false, error: '이미 저장 중입니다' };
     }
-
-    // 동적 import: save-post.ts는 'use server' 파일로 db/index.ts(neon 호출)를 정적 참조하면
-    // DATABASE_URL 없는 Vitest 환경에서 스토어 import만으로도 크래시난다.
-    const { savePost } = await import('./_services/save-post');
-    const state = get();
-    const changeCountAtStart = state.changeCount;
-    const slug = state.slug || generateSlug(state.title);
-
+    // 첫 await 전에 잠근다 — 그 뒤에 잠그면 같은 순간의 두 호출이 모두 위 검사를 지난다
     set({ saveStatus: 'saving' });
 
-    const result = await savePost({
-      postId: state.postId,
-      title: state.title,
-      slug,
-      content: state.content,
-      excerpt: state.excerpt,
-      metaTitle: state.metaTitle,
-      categoryId: state.categoryId,
-      seriesId: state.seriesId,
-      tagIds: state.tagIds,
-      thumbnailUrl: state.thumbnailUrl,
-      status,
-    });
+    try {
+      // 동적 import: save-post.ts는 'use server' 파일로 db/index.ts(neon 호출)를 정적 참조하면
+      // DATABASE_URL 없는 Vitest 환경에서 스토어 import만으로도 크래시난다.
+      const { savePost } = await import('./_services/save-post');
+      const state = get();
+      const changeCountAtStart = state.changeCount;
+      const slug = state.slug || generateSlug(state.title);
+      // 새로 만든 slug는 보내기 전에 남긴다 — 한글 제목은 부를 때마다 다른 slug가 나와, 응답이 끊긴
+      // 뒤 다시 저장하면 글이 하나 더 생긴다. 제목·본문이 빈 요청은 저장될 수 없으므로 남기지 않는다
+      const isSlugKept = !state.slug && !!state.title && !!state.content;
+      if (isSlugKept) set({ slug });
 
-    if (result.success) {
-      set({
-        postId: result.postId,
+      const result = await savePost({
+        postId: state.postId,
+        title: state.title,
         slug,
-        status: result.status,
-        publishedAt: result.publishedAt,
-        savedChangeCount: changeCountAtStart,
-        saveStatus: 'saved',
-        lastSavedAt: new Date(),
+        content: state.content,
+        excerpt: state.excerpt,
+        metaTitle: state.metaTitle,
+        categoryId: state.categoryId,
+        seriesId: state.seriesId,
+        tagIds: state.tagIds,
+        thumbnailUrl: state.thumbnailUrl,
+        status,
       });
-      return { success: true, slug };
-    } else {
+
+      if (result.success) {
+        set({
+          postId: result.postId,
+          slug,
+          status: result.status,
+          publishedAt: result.publishedAt,
+          savedChangeCount: changeCountAtStart,
+          saveStatus: 'saved',
+          lastSavedAt: new Date(),
+        });
+        return { success: true, slug };
+      } else {
+        // 저장되지 않았다는 답을 받았으므로, 다음 저장은 고친 제목으로 slug를 다시 만든다.
+        // 요청할 때와 글 번호가 다르면 그 사이에 연 다른 글이므로 건드리지 않는다. 시각으로 만든
+        // slug는 다른 글과 겹칠 일이 없으므로, 발행이 거절됐다면 브라우저가 스스로 다시 보낸 요청일 수
+        // 있다. 그때 비우면 다음 발행에서 공개 글이 하나 더 생긴다
+        const current = get();
+        const isMaybePublished =
+          status === 'published' && /^post-\d{13}$/.test(slug);
+        const shouldClearSlug =
+          isSlugKept &&
+          !isMaybePublished &&
+          current.postId === state.postId &&
+          current.slug === slug;
+        if (shouldClearSlug) set({ slug: '' });
+        set({ saveStatus: 'error' });
+        return { success: false, error: result.error };
+      }
+    } catch {
+      // 연결 끊김·서버 오류·새 배포처럼 응답을 받지 못한 경우. 잠근 채 두면 다시 저장할 수 없다.
+      // 서버에는 저장됐을 수 있으므로 실패했다고 단정하지 않는다
       set({ saveStatus: 'error' });
-      return { success: false, error: result.error };
+      return {
+        success: false,
+        error:
+          '응답을 받지 못했습니다. 저장됐을 수 있으니 글 목록에서 확인해 주세요',
+      };
     }
   },
 }));
