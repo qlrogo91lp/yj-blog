@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { savePost } from './_services/save-post';
 import { selectIsDirty, useNewPostStore } from './_store';
 
@@ -308,7 +308,11 @@ describe('useNewPostStore submitPost 예외', () => {
 
     const failed = await useNewPostStore.getState().submitPost('draft');
 
-    expect(failed).toEqual({ success: false, error: '저장에 실패했습니다' });
+    expect(failed).toEqual({
+      success: false,
+      error:
+        '응답을 받지 못했습니다. 저장됐을 수 있으니 글 목록에서 확인해 주세요',
+    });
     expect(useNewPostStore.getState().saveStatus).toBe('error');
     expect(useNewPostStore.getState().content).toBe('<p>본문</p>');
     expect(selectIsDirty(useNewPostStore.getState())).toBe(true);
@@ -316,5 +320,91 @@ describe('useNewPostStore submitPost 예외', () => {
     const retried = await useNewPostStore.getState().submitPost('draft');
     expect(retried.success).toBe(true);
     expect(useNewPostStore.getState().saveStatus).toBe('saved');
+  });
+});
+
+describe('useNewPostStore submitPost 자동 slug', () => {
+  const lost = new TypeError('Failed to fetch');
+  const rejected = { success: false, error: '저장에 실패했습니다' } as const;
+  const sentSlugs = () => vi.mocked(savePost).mock.calls.map(([x]) => x.slug);
+  const save = () => useNewPostStore.getState().submitPost('draft');
+  const advance = () => vi.setSystemTime(Date.now() + 30_000);
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(1_000);
+    useNewPostStore.getState().reset();
+    useNewPostStore.getState().setTitle('한글 제목');
+    useNewPostStore.getState().setContent('<p>본문</p>');
+    vi.mocked(savePost).mockReset();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('응답을 받지 못하면 처음 보낸 slug를 다시 보내 글이 하나 더 생기지 않는다', async () => {
+    vi.mocked(savePost).mockRejectedValue(lost);
+    await save();
+    advance();
+    await save();
+
+    expect(sentSlugs()).toEqual(['post-1000', 'post-1000']);
+  });
+
+  it('다시 보낸 요청을 서버가 거절해도 처음 slug를 버리지 않는다', async () => {
+    vi.mocked(savePost).mockRejectedValueOnce(lost).mockResolvedValue(rejected);
+    for (let i = 0; i < 3; i++) {
+      await save();
+      advance();
+    }
+
+    expect(sentSlugs()).toEqual(['post-1000', 'post-1000', 'post-1000']);
+  });
+
+  it('서버가 거절한 뒤 제목을 고치면 slug를 새 제목으로 다시 만든다', async () => {
+    useNewPostStore.getState().setTitle('first title');
+    vi.mocked(savePost).mockResolvedValue(rejected);
+    await save();
+    useNewPostStore.getState().setTitle('second title');
+    await save();
+
+    expect(sentSlugs()).toEqual(['first-title', 'second-title']);
+  });
+
+  it.each([
+    ['제목', () => useNewPostStore.getState().setTitle('')],
+    ['본문', () => useNewPostStore.getState().setContent('')],
+  ])(
+    '%s이 비어 저장될 수 없는 요청은 slug를 남기지 않는다',
+    async (_, clear) => {
+      clear();
+      vi.mocked(savePost).mockRejectedValue(lost);
+      await save();
+
+      expect(useNewPostStore.getState().slug).toBe('');
+    }
+  );
+
+  it.each([
+    ['서버가 거절해도', () => vi.mocked(savePost).mockResolvedValue(rejected)],
+    ['응답이 끊겨도', () => vi.mocked(savePost).mockRejectedValue(lost)],
+  ])('직접 넣었거나 저장돼 있던 slug는 %s 바뀌지 않는다', async (_, fail) => {
+    useNewPostStore.getState().setSlug('my-slug');
+    fail();
+    await save();
+
+    expect(sentSlugs()).toEqual(['my-slug']);
+    expect(useNewPostStore.getState().slug).toBe('my-slug');
+  });
+
+  it('요청 중에 slug를 직접 고치면 서버가 거절해도 그 값을 지킨다', async () => {
+    vi.mocked(savePost).mockImplementation(async () => {
+      useNewPostStore.getState().setSlug('typed');
+      return rejected;
+    });
+    await save();
+
+    expect(useNewPostStore.getState().slug).toBe('typed');
   });
 });

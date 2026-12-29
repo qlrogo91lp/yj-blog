@@ -153,6 +153,10 @@ export const useNewPostStore = create<State & Action>((set, get) => ({
       const state = get();
       const changeCountAtStart = state.changeCount;
       const slug = state.slug || generateSlug(state.title);
+      // 새로 만든 slug는 보내기 전에 남긴다 — 한글 제목은 부를 때마다 다른 slug가 나와, 응답이 끊긴
+      // 뒤 다시 저장하면 글이 하나 더 생긴다. 제목·본문이 빈 요청은 저장될 수 없으므로 남기지 않는다
+      const isSlugKept = !state.slug && !!state.title && !!state.content;
+      if (isSlugKept) set({ slug });
 
       const result = await savePost({
         postId: state.postId,
@@ -180,13 +184,20 @@ export const useNewPostStore = create<State & Action>((set, get) => ({
         });
         return { success: true, slug };
       } else {
+        // 저장되지 않았다는 답을 받았으므로, 다음 저장은 고친 제목으로 slug를 다시 만든다
+        if (isSlugKept && get().slug === slug) set({ slug: '' });
         set({ saveStatus: 'error' });
         return { success: false, error: result.error };
       }
     } catch {
-      // 연결 끊김·서버 오류·새 배포처럼 응답을 받지 못한 경우. 잠근 채 두면 다시 저장할 수 없다
+      // 연결 끊김·서버 오류·새 배포처럼 응답을 받지 못한 경우. 잠근 채 두면 다시 저장할 수 없다.
+      // 서버에는 저장됐을 수 있으므로 실패했다고 단정하지 않는다
       set({ saveStatus: 'error' });
-      return { success: false, error: '저장에 실패했습니다' };
+      return {
+        success: false,
+        error:
+          '응답을 받지 못했습니다. 저장됐을 수 있으니 글 목록에서 확인해 주세요',
+      };
     }
   },
 }));

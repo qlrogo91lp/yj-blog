@@ -127,7 +127,9 @@ describe('PublishAction', () => {
     await click(dialogButton('발행'));
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(toast.error).toHaveBeenCalledWith('저장에 실패했습니다');
+    expect(toast.error).toHaveBeenCalledWith(
+      '응답을 받지 못했습니다. 저장됐을 수 있으니 글 목록에서 확인해 주세요'
+    );
     expect(useNewPostStore.getState().content).toBe('<p>본문</p>');
 
     await click(screen.getByRole('button', { name: '발행' }));
