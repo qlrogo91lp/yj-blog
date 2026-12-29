@@ -185,16 +185,16 @@ export const useNewPostStore = create<State & Action>((set, get) => ({
         return { success: true, slug };
       } else {
         // 저장되지 않았다는 답을 받았으므로, 다음 저장은 고친 제목으로 slug를 다시 만든다.
-        // 글 번호가 있으면 그 사이에 연 다른 글일 수 있어 건드리지 않는다. 시각으로 만든 slug는 다른
-        // 글과 겹칠 일이 없으므로, 발행이 거절됐다면 브라우저가 스스로 다시 보낸 요청일 수 있다.
-        // 그때 비우면 다음 발행에서 공개 글이 하나 더 생긴다
+        // 요청할 때와 글 번호가 다르면 그 사이에 연 다른 글이므로 건드리지 않는다. 시각으로 만든
+        // slug는 다른 글과 겹칠 일이 없으므로, 발행이 거절됐다면 브라우저가 스스로 다시 보낸 요청일 수
+        // 있다. 그때 비우면 다음 발행에서 공개 글이 하나 더 생긴다
         const current = get();
         const isMaybePublished =
           status === 'published' && /^post-\d{13}$/.test(slug);
         const shouldClearSlug =
           isSlugKept &&
           !isMaybePublished &&
-          !current.postId &&
+          current.postId === state.postId &&
           current.slug === slug;
         if (shouldClearSlug) set({ slug: '' });
         set({ saveStatus: 'error' });

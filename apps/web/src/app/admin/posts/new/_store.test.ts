@@ -398,17 +398,35 @@ describe('useNewPostStore submitPost 자동 slug', () => {
     expect(useNewPostStore.getState().slug).toBe('my-slug');
   });
 
-  it('글 번호가 있으면 거절당해도 slug를 비우지 않는다', async () => {
-    // 답을 기다리는 사이에 slug가 같은 기존 글의 편집 화면을 연 경우
-    useNewPostStore.getState().setTitle('same title');
-    vi.mocked(savePost).mockImplementation(async () => {
-      useNewPostStore.getState().setPostId(7);
-      return rejected;
-    });
+  it('사진을 먼저 올려 글 번호가 있는 새 글은 거절되면 slug를 비운다', async () => {
+    useNewPostStore.getState().setPostId(5);
+    useNewPostStore.getState().setTitle('first title');
+    vi.mocked(savePost).mockResolvedValue(rejected);
+    await save();
+    useNewPostStore.getState().setTitle('second title');
     await save();
 
-    expect(useNewPostStore.getState().slug).toBe('same-title');
+    expect(sentSlugs()).toEqual(['first-title', 'second-title']);
   });
+
+  it.each([
+    ['새 글', null],
+    ['사진을 먼저 올린 새 글', 5],
+  ])(
+    '%s의 답을 기다리는 사이에 다른 글을 열었으면 거절당해도 slug를 비우지 않는다',
+    async (_, postId) => {
+      // slug가 같은 기존 글의 편집 화면을 연 경우
+      if (postId) useNewPostStore.getState().setPostId(postId);
+      useNewPostStore.getState().setTitle('same title');
+      vi.mocked(savePost).mockImplementation(async () => {
+        useNewPostStore.getState().setPostId(7);
+        return rejected;
+      });
+      await save();
+
+      expect(useNewPostStore.getState().slug).toBe('same-title');
+    }
+  );
 
   // 시각으로 만든 slug는 post- 뒤에 13자리가 붙는다
   it('발행이 거절되면 시각으로 만든 slug를 남긴다', async () => {
