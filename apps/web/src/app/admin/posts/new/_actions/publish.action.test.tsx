@@ -7,7 +7,7 @@ import { PublishAction } from './publish.action';
 
 const push = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
-vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
+vi.mock('sonner', () => ({ toast: { error: vi.fn(), warning: vi.fn() } }));
 vi.mock('../_services/save-post', () => ({ savePost: vi.fn() }));
 
 const saved = {
@@ -66,7 +66,7 @@ describe('PublishAction', () => {
     await click(dialogButton('발행'));
 
     expect(savePost).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ status: 'published' })
+      expect.objectContaining({ intent: 'publish' })
     );
     expect(push).toHaveBeenCalledWith('/posts/my-post');
   });
@@ -144,7 +144,55 @@ describe('PublishAction', () => {
     await click(screen.getByRole('button', { name: '완료' }));
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(savePost).toHaveBeenCalledTimes(1);
+    expect(savePost).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ intent: 'save' })
+    );
     expect(push).toHaveBeenCalledWith('/posts/my-post');
+  });
+
+  it('그 사이 비공개가 된 글의 "완료"는 공개하지 않고 편집 화면에 남아 알린다', async () => {
+    vi.mocked(savePost).mockResolvedValue({
+      ...saved,
+      status: 'draft',
+      publishedAt: null,
+    });
+    useNewPostStore.getState().setStatus('published');
+    render(<PublishAction />);
+    await click(screen.getByRole('button', { name: '완료' }));
+
+    expect(push).not.toHaveBeenCalled();
+    expect(toast.warning).toHaveBeenCalledWith(
+      expect.stringContaining('비공개로 바뀐 글이라')
+    );
+    expect(screen.getByRole('button', { name: '발행' })).toBeInTheDocument();
+  });
+
+  it('기다리는 사이 다른 글을 열었으면 글 화면으로 끌어내지 않는다', async () => {
+    vi.mocked(savePost).mockImplementation(async () => {
+      useNewPostStore.getState().reset();
+      return saved;
+    });
+    render(<PublishAction />);
+    await click(screen.getByRole('button', { name: '발행' }));
+    await click(dialogButton('발행'));
+
+    expect(savePost).toHaveBeenCalledTimes(1);
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it('저장하는 동안 이어 쓴 글이 있으면 편집 화면에 남는다', async () => {
+    useNewPostStore.getState().setStatus('published');
+    vi.mocked(savePost).mockImplementation(async () => {
+      useNewPostStore.getState().setContent('<p>본문 이어 씀</p>');
+      return saved;
+    });
+    render(<PublishAction />);
+    await click(screen.getByRole('button', { name: '완료' }));
+
+    expect(push).not.toHaveBeenCalled();
+    expect(toast.warning).toHaveBeenCalledWith(
+      '저장하는 동안 고친 내용이 남아 있어 글 화면으로 옮기지 않았습니다'
+    );
+    expect(useNewPostStore.getState().content).toBe('<p>본문 이어 씀</p>');
   });
 });

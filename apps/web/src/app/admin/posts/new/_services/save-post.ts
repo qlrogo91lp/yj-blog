@@ -25,10 +25,13 @@ type SavePostInput = {
   excerpt?: string;
   metaTitle?: string;
   thumbnailUrl?: string | null;
+  /** 올렸지만 아직 본문에 넣지 않은 사진. 정리하지 않는다 */
+  unplacedPhotoUrl?: string | null;
   categoryId: number | null;
   seriesId: number | null;
   tagIds?: number[];
-  status: 'draft' | 'published';
+  /** save는 DB의 지금 발행 상태를 유지하고, publish만 공개한다 */
+  intent: 'save' | 'publish';
 };
 
 type SavePostResult =
@@ -45,7 +48,13 @@ export async function savePost(input: SavePostInput): Promise<SavePostResult> {
     return { success: false, error: '인증이 필요합니다' };
   }
 
-  const parsed = postFormSchema.safeParse({ ...input, contentFormat: 'html' });
+  const isPublishing = input.intent === 'publish';
+  const parsed = postFormSchema.safeParse({
+    ...input,
+    // 새 글에만 쓴다. 있는 글은 DB의 상태를 따른다
+    status: isPublishing ? 'published' : 'draft',
+    contentFormat: 'html',
+  });
   if (!parsed.success) {
     return { success: false, error: parsed.error.issues[0].message };
   }
@@ -76,22 +85,23 @@ export async function savePost(input: SavePostInput): Promise<SavePostResult> {
         thumbnailUrl: input.thumbnailUrl ?? null,
         categoryId,
         seriesId,
-        status,
       };
-      const saved = await updateLatestPost(input.postId, values, tagIds);
+      const saved = await updateLatestPost(
+        input.postId,
+        values,
+        tagIds,
+        isPublishing
+      );
       if (!saved) {
         return { success: false, error: '글을 찾을 수 없습니다' };
       }
-      const { publishedAt } = saved;
-
-      await cleanupOrphanImages(
-        input.postId,
-        content,
-        input.thumbnailUrl ?? null
-      );
+      await cleanupOrphanImages(input.postId, content, [
+        input.thumbnailUrl,
+        input.unplacedPhotoUrl,
+      ]);
 
       revalidatePostCaches();
-      return { success: true, postId: input.postId, status, publishedAt };
+      return { success: true, postId: input.postId, ...saved };
     } else {
       // INSERT
       const publishedAt = status === 'published' ? new Date() : null;
@@ -112,11 +122,10 @@ export async function savePost(input: SavePostInput): Promise<SavePostResult> {
         tagIds
       );
 
-      await cleanupOrphanImages(
-        newPost.id,
-        content,
-        input.thumbnailUrl ?? null
-      );
+      await cleanupOrphanImages(newPost.id, content, [
+        input.thumbnailUrl,
+        input.unplacedPhotoUrl,
+      ]);
 
       revalidatePostCaches();
       return { success: true, postId: newPost.id, status, publishedAt };
@@ -134,49 +143,57 @@ export async function savePost(input: SavePostInput): Promise<SavePostResult> {
  *
  * 조건 없이 저장하면 봇의 저장이 끝나기를 기다렸다가 이어서 실행되는데, 봇이 붙인 태그는
  * 문장이 시작된 뒤에 생겨 보이지 않으므로 지워지지 않고 섞인다. 글이 없으면 null.
+ *
+ * 발행 상태도 읽은 값을 유지한다. 편집 화면이 아는 상태는 열었을 때의 것이라, 그 값을 쓰면 다른 곳에서
+ * 비공개로 바꾼 글이 다시 공개되거나 발행한 글이 비공개로 돌아간다.
  */
 async function updateLatestPost(
   postId: number,
-  values: Partial<typeof posts.$inferInsert> & {
-    status: 'draft' | 'published';
-  },
-  tagIds: number[]
-): Promise<{ publishedAt: Date | null } | null> {
+  values: Partial<typeof posts.$inferInsert>,
+  tagIds: number[],
+  isPublishing: boolean
+): Promise<{
+  status: 'draft' | 'published';
+  publishedAt: Date | null;
+} | null> {
   for (let attempt = 1; attempt <= maxSaveAttempts; attempt++) {
     const [current] = await db
-      .select({ publishedAt: posts.publishedAt, version: postVersion })
+      .select({
+        status: posts.status,
+        publishedAt: posts.publishedAt,
+        version: postVersion,
+      })
       .from(posts)
       .where(eq(posts.id, postId))
       .limit(1);
     if (!current) return null;
 
     // publishedAt은 클라이언트 입력을 신뢰하지 않고 DB 현재값 기준으로 결정한다.
-    // - published: 이미 있으면 유지, 없으면(첫 발행) 지금
-    // - draft: null
+    // - 이미 있으면 유지한다. 비공개로 바꾼 글도 다시 공개할 때 처음 발행일을 쓴다
+    // - 없으면 발행할 때(첫 발행) 지금으로 채운다
+    const status = isPublishing ? 'published' : current.status;
     const publishedAt =
-      values.status === 'published'
-        ? (current.publishedAt ?? new Date())
-        : null;
+      current.publishedAt ?? (status === 'published' ? new Date() : null);
 
     const saved = await updatePostWithTags(
       and(eq(posts.id, postId), eq(postVersion, current.version)),
-      { ...values, publishedAt },
+      { ...values, status, publishedAt },
       tagIds
     );
-    if (saved) return { publishedAt };
+    if (saved) return { status, publishedAt };
   }
   throw new Error('저장하는 동안 글이 계속 바뀌었습니다');
 }
 
 /**
- * 본문·썸네일에 더 이상 쓰이지 않는 이미지를 R2와 post_images에서 정리한다.
+ * 본문과 otherUrls(썸네일, 아직 넣지 않은 사진)에 쓰이지 않는 이미지를 R2와 post_images에서 정리한다.
  * 저장 시점에만 실행하므로 편집 중 잘라내기·Undo로 파일이 사라지지 않는다.
  * 실패는 무시한다 — 고아 파일이 남는 게 저장 실패보다 낫다.
  */
 async function cleanupOrphanImages(
   postId: number,
   content: string,
-  thumbnailUrl: string | null
+  otherUrls: (string | null | undefined)[]
 ): Promise<void> {
   // r2PublicUrl이 비어 있으면(env 미설정 등) 본문·썸네일 속 이미지가 실제로
   // 어떤 R2 key를 가리키는지 안전하게 판별할 수 없다. 이 상태로 진행하면
@@ -187,12 +204,10 @@ async function cleanupOrphanImages(
 
   try {
     const keep = extractR2Keys(content, r2PublicUrl);
-    if (
-      thumbnailUrl &&
-      r2PublicUrl &&
-      thumbnailUrl.startsWith(`${r2PublicUrl}/`)
-    ) {
-      keep.add(thumbnailUrl.slice(r2PublicUrl.length + 1));
+    for (const url of otherUrls) {
+      if (url?.startsWith(`${r2PublicUrl}/`)) {
+        keep.add(url.slice(r2PublicUrl.length + 1));
+      }
     }
 
     const rows = await db

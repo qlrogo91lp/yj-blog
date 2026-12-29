@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
@@ -16,6 +16,7 @@ type Props = {
 export function TagSelectorAction({ allTags: initialTags }: Props) {
   const tagIds = useNewPostStore((s) => s.tagIds);
   const setTagIds = useNewPostStore((s) => s.setTagIds);
+  const runEdit = useNewPostStore((s) => s.runEdit);
 
   const [allTags, setAllTags] = useState<TagSummary[]>(initialTags);
   const [input, setInput] = useState('');
@@ -32,20 +33,36 @@ export function TagSelectorAction({ allTags: initialTags }: Props) {
       )
     : allTags.filter((t) => !tagIds.includes(t.id));
 
-  const selectTag = useCallback(
-    (tag: TagSummary) => {
-      setTagIds([...tagIds, tag.id]);
-      setInput('');
-    },
-    [tagIds, setTagIds]
-  );
+  const selectTag = (tag: TagSummary) => {
+    setTagIds([...tagIds, tag.id]);
+    setInput('');
+  };
 
-  const removeTag = useCallback(
-    (id: number) => {
-      setTagIds(tagIds.filter((tid) => tid !== id));
-    },
-    [tagIds, setTagIds]
-  );
+  const removeTag = (id: number) => {
+    setTagIds(tagIds.filter((tid) => tid !== id));
+  };
+
+  const createTag = (name: string) =>
+    runEdit(async (isCurrent) => {
+      const result = await addTag(name).catch(() => ({
+        success: false as const,
+        error: '태그 생성에 실패했습니다',
+      }));
+      if (!isCurrent()) return;
+      if (!result.success) {
+        toast.error(result.error);
+        return;
+      }
+
+      const { tag } = result;
+      setAllTags((prev) =>
+        prev.some((t) => t.id === tag.id) ? prev : [...prev, tag]
+      );
+      // 답을 기다리는 사이 바뀐 태그와 입력 중인 다음 태그를 지우지 않는다
+      const latest = useNewPostStore.getState().tagIds;
+      if (!latest.includes(tag.id)) setTagIds([...latest, tag.id]);
+      setInput((current) => (current.trim() === name ? '' : current));
+    });
 
   const handleKeyDown = async (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') {
@@ -61,15 +78,7 @@ export function TagSelectorAction({ allTags: initialTags }: Props) {
         return;
       }
 
-      const result = await addTag(trimmed);
-      if (result.success) {
-        if (!allTags.find((t) => t.id === result.tag.id)) {
-          setAllTags((prev) => [...prev, result.tag]);
-        }
-        selectTag(result.tag);
-      } else {
-        toast.error(result.error);
-      }
+      await createTag(trimmed);
     }
 
     if (e.key === 'Backspace' && !input && tagIds.length > 0) {

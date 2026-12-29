@@ -1,4 +1,5 @@
 import { act, render } from '@testing-library/react';
+import { toast } from 'sonner';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { savePost } from '../_services/save-post';
 import { useNewPostStore } from '../_store';
@@ -7,6 +8,8 @@ import { AutoSaveProvider } from './auto-save.provider';
 vi.mock('../_services/save-post', () => ({
   savePost: vi.fn(),
 }));
+vi.mock('sonner', () => ({ toast: { warning: vi.fn() } }));
+vi.mock('../_services/upload-image', () => ({ uploadImage: vi.fn() }));
 
 const intervalMs = 30000;
 
@@ -27,7 +30,7 @@ describe('AutoSaveProvider', () => {
     vi.useRealTimers();
   });
 
-  it('제목·본문을 입력하고 30초가 지나면 현재 status로 저장한다', async () => {
+  it('제목·본문을 입력하고 30초가 지나면 발행하지 않고 저장한다', async () => {
     render(<AutoSaveProvider />);
     act(() => {
       useNewPostStore.getState().setTitle('제목');
@@ -37,7 +40,38 @@ describe('AutoSaveProvider', () => {
       await vi.advanceTimersByTimeAsync(intervalMs);
     });
     expect(savePost).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(savePost).mock.calls[0][0].status).toBe('draft');
+    expect(vi.mocked(savePost).mock.calls[0][0].intent).toBe('save');
+  });
+
+  it('응답이 끊긴 발행이 서버에서는 끝났으면, 자동저장 뒤 공개된 상태로 바꾸고 알린다', async () => {
+    vi.mocked(savePost)
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValueOnce({
+        success: true,
+        postId: 1,
+        status: 'published',
+        publishedAt: new Date('2026-01-01'),
+      });
+    render(<AutoSaveProvider />);
+    act(() => {
+      useNewPostStore.getState().setPostId(1);
+      useNewPostStore.getState().setTitle('제목');
+      useNewPostStore.getState().setContent('<p>본문</p>');
+    });
+    await act(async () => {
+      await useNewPostStore.getState().submitPost('publish');
+    });
+    expect(useNewPostStore.getState().status).toBe('draft');
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(intervalMs);
+    });
+
+    expect(vi.mocked(savePost).mock.calls[1][0].intent).toBe('save');
+    expect(useNewPostStore.getState().status).toBe('published');
+    expect(toast.warning).toHaveBeenCalledWith(
+      '이미 공개된 글이라 저장한 내용이 블로그에 바로 공개됐습니다'
+    );
   });
 
   it('dirty가 아니면(initializePost 직후) 저장하지 않는다', async () => {
@@ -100,7 +134,7 @@ describe('AutoSaveProvider', () => {
       await vi.advanceTimersByTimeAsync(intervalMs);
     });
     expect(savePost).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(savePost).mock.calls[0][0].status).toBe('published');
+    expect(vi.mocked(savePost).mock.calls[0][0].intent).toBe('save');
     expect(vi.mocked(savePost).mock.calls[0][0].categoryId).toBe(3);
   });
 
@@ -126,23 +160,6 @@ describe('AutoSaveProvider', () => {
     expect(savePost).toHaveBeenCalledTimes(1);
   });
 
-  it('dirty일 때 beforeunload를 preventDefault한다', () => {
-    render(<AutoSaveProvider />);
-    act(() => {
-      useNewPostStore.getState().setTitle('제목');
-    });
-    const event = new Event('beforeunload', { cancelable: true });
-    window.dispatchEvent(event);
-    expect(event.defaultPrevented).toBe(true);
-  });
-
-  it('dirty가 아니면 beforeunload를 막지 않는다', () => {
-    render(<AutoSaveProvider />);
-    const event = new Event('beforeunload', { cancelable: true });
-    window.dispatchEvent(event);
-    expect(event.defaultPrevented).toBe(false);
-  });
-
   it('수동 저장이 진행 중이면 자동저장 타이머가 겹쳐 호출되지 않는다', async () => {
     let resolveSave: (
       v: Awaited<ReturnType<typeof savePost>>
@@ -164,7 +181,7 @@ describe('AutoSaveProvider', () => {
     // (fake timer 환경에서 vi.waitFor 대신) 0ms advance로 대기 중인 microtask를 흘려보낸다.
     let manualSave: Promise<{ success: boolean }>;
     act(() => {
-      manualSave = useNewPostStore.getState().submitPost('published');
+      manualSave = useNewPostStore.getState().submitPost('publish');
     });
     await act(async () => {
       await vi.advanceTimersByTimeAsync(0);

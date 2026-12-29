@@ -61,6 +61,8 @@ export function SettingsFormAction({ defaultValues }: Props) {
     register,
     handleSubmit,
     reset,
+    getValues,
+    setValue,
     formState: { errors, isDirty, isSubmitting, dirtyFields },
   } = useForm<BlogSettingsFormValues>({
     resolver: zodResolver(blogSettingsSchema),
@@ -71,7 +73,12 @@ export function SettingsFormAction({ defaultValues }: Props) {
     const result = await editSettings(data);
     if (result.success) {
       toast.success('설정이 저장되었습니다');
-      reset(data);
+      // 저장한 값을 새 기준으로 삼되, 저장하는 동안 고친 칸은 고친 상태로 남긴다
+      reset(data, { keepValues: true });
+      for (const name of blogSettingsSchema.keyof().options) {
+        const value = getValues(name);
+        if (value !== data[name]) setValue(name, value, { shouldDirty: true });
+      }
     } else {
       toast.error(result.error);
     }
