@@ -184,7 +184,7 @@ describe('useNewPostStore.submitPost', () => {
     s.setContent('<p>본문</p>');
     expect(selectIsDirty(useNewPostStore.getState())).toBe(true);
 
-    const result = await useNewPostStore.getState().submitPost('published');
+    const result = await useNewPostStore.getState().submitPost('publish');
 
     expect(result.success).toBe(true);
     const after = useNewPostStore.getState();
@@ -209,7 +209,7 @@ describe('useNewPostStore.submitPost', () => {
     s.setTitle('제목');
     s.setContent('<p>본문</p>');
 
-    const pending = useNewPostStore.getState().submitPost('draft');
+    const pending = useNewPostStore.getState().submitPost('save');
     // submitPost 내부는 'use server' 파일의 동적 import(DATABASE_URL 크래시 회피용)를
     // 거친 뒤에야 savePost를 호출한다 — 즉 최소 1 microtask tick 이후다.
     // savePost가 실제로 호출된(=resolveSave가 교체된) 시점까지 기다린 뒤 중간 편집을 넣는다.
@@ -226,6 +226,44 @@ describe('useNewPostStore.submitPost', () => {
     expect(selectIsDirty(useNewPostStore.getState())).toBe(true);
   });
 
+  it.each([
+    ['draft', 'save', 'published', 'published'],
+    ['published', 'save', 'draft', 'draft'],
+    ['published', 'save', 'published', null],
+    ['draft', 'publish', 'published', null],
+  ] as const)(
+    '%s로 알던 글에 %s를 보내 서버가 %s라고 답하면 달라진 상태는 %s이다',
+    async (known, intent, status, changedStatus) => {
+      store().initializePost({ ...otherPost, status: known });
+      vi.mocked(savePost).mockResolvedValue({
+        success: true,
+        postId: 7,
+        status,
+        publishedAt: null,
+      });
+
+      expect(await store().submitPost(intent)).toMatchObject({
+        status,
+        changedStatus,
+      });
+      expect(store().status).toBe(status);
+    }
+  );
+
+  it('화면이 아는 발행 상태를 서버로 보내지 않는다', async () => {
+    vi.mocked(savePost).mockResolvedValue({
+      success: true,
+      postId: 7,
+      status: 'published',
+      publishedAt: null,
+    });
+    store().initializePost(otherPost);
+    await store().submitPost('save');
+    const arg = vi.mocked(savePost).mock.calls[0][0];
+    expect('status' in arg).toBe(false);
+    expect(arg.intent).toBe('save');
+  });
+
   it('publishedAt을 서버로 보내지 않는다', async () => {
     vi.mocked(savePost).mockResolvedValue({
       success: true,
@@ -235,7 +273,7 @@ describe('useNewPostStore.submitPost', () => {
     });
     useNewPostStore.getState().setTitle('제목');
     useNewPostStore.getState().setContent('<p>본문</p>');
-    await useNewPostStore.getState().submitPost('draft');
+    await useNewPostStore.getState().submitPost('save');
     const arg = vi.mocked(savePost).mock.calls[0][0];
     expect('publishedAt' in arg).toBe(false);
   });
@@ -247,7 +285,7 @@ describe('useNewPostStore.submitPost', () => {
     });
     useNewPostStore.getState().setTitle('제목');
     useNewPostStore.getState().setContent('<p>본문</p>');
-    const result = await useNewPostStore.getState().submitPost('draft');
+    const result = await useNewPostStore.getState().submitPost('save');
     expect(result.success).toBe(false);
     expect(useNewPostStore.getState().saveStatus).toBe('error');
     expect(selectIsDirty(useNewPostStore.getState())).toBe(true);
@@ -268,14 +306,12 @@ describe('useNewPostStore.submitPost', () => {
     s.setContent('<p>본문</p>');
 
     // 자동저장이 먼저 시작돼 아직 서버 응답을 기다리는 중이라고 가정한다.
-    const firstCall = useNewPostStore.getState().submitPost('draft');
+    const firstCall = useNewPostStore.getState().submitPost('save');
     await vi.waitFor(() => expect(savePost).toHaveBeenCalledTimes(1));
     expect(useNewPostStore.getState().saveStatus).toBe('saving');
 
     // 그 사이 사용자가 "완료(발행)" 버튼을 누른다.
-    const secondResult = await useNewPostStore
-      .getState()
-      .submitPost('published');
+    const secondResult = await useNewPostStore.getState().submitPost('publish');
 
     expect(secondResult).toEqual({
       success: false,
@@ -315,7 +351,7 @@ describe('useNewPostStore submitPost 중복 요청', () => {
     await import('./_services/save-post');
 
     const { submitPost } = useNewPostStore.getState();
-    await Promise.all([submitPost('published'), submitPost('published')]);
+    await Promise.all([submitPost('publish'), submitPost('publish')]);
 
     expect(savePost).toHaveBeenCalledTimes(1);
   });
@@ -339,7 +375,7 @@ describe('useNewPostStore submitPost 예외', () => {
         publishedAt: null,
       });
 
-    const failed = await useNewPostStore.getState().submitPost('draft');
+    const failed = await useNewPostStore.getState().submitPost('save');
 
     expect(failed).toEqual({
       success: false,
@@ -350,7 +386,7 @@ describe('useNewPostStore submitPost 예외', () => {
     expect(useNewPostStore.getState().content).toBe('<p>본문</p>');
     expect(selectIsDirty(useNewPostStore.getState())).toBe(true);
 
-    const retried = await useNewPostStore.getState().submitPost('draft');
+    const retried = await useNewPostStore.getState().submitPost('save');
     expect(retried.success).toBe(true);
     expect(useNewPostStore.getState().saveStatus).toBe('saved');
   });
@@ -360,7 +396,7 @@ describe('useNewPostStore submitPost 자동 slug', () => {
   const lost = new TypeError('Failed to fetch');
   const rejected = { success: false, error: '저장에 실패했습니다' } as const;
   const sentSlugs = () => vi.mocked(savePost).mock.calls.map(([x]) => x.slug);
-  const save = () => useNewPostStore.getState().submitPost('draft');
+  const save = () => useNewPostStore.getState().submitPost('save');
   const advance = () => vi.setSystemTime(Date.now() + 30_000);
 
   beforeEach(() => {
@@ -465,21 +501,21 @@ describe('useNewPostStore submitPost 자동 slug', () => {
   it('발행이 거절되면 시각으로 만든 slug를 남긴다', async () => {
     vi.setSystemTime(1_800_000_000_000);
     vi.mocked(savePost).mockResolvedValue(rejected);
-    await useNewPostStore.getState().submitPost('published');
+    await useNewPostStore.getState().submitPost('publish');
     advance();
-    await useNewPostStore.getState().submitPost('published');
+    await useNewPostStore.getState().submitPost('publish');
 
     expect(sentSlugs()).toEqual(['post-1800000000000', 'post-1800000000000']);
   });
 
   it.each([
-    ['임시저장이 거절되면 시각으로 만든 slug도', 'draft', '한글 제목'],
-    ['발행이 거절돼도 영어 제목으로 만든 slug는', 'published', 'first title'],
-  ] as const)('%s 비운다', async (_, status, title) => {
+    ['임시저장이 거절되면 시각으로 만든 slug도', 'save', '한글 제목'],
+    ['발행이 거절돼도 영어 제목으로 만든 slug는', 'publish', 'first title'],
+  ] as const)('%s 비운다', async (_, intent, title) => {
     vi.setSystemTime(1_800_000_000_000);
     useNewPostStore.getState().setTitle(title);
     vi.mocked(savePost).mockResolvedValue(rejected);
-    await useNewPostStore.getState().submitPost(status);
+    await useNewPostStore.getState().submitPost(intent);
 
     expect(useNewPostStore.getState().slug).toBe('');
   });
@@ -524,7 +560,7 @@ describe('useNewPostStore 저장 중 다른 글을 열었을 때', () => {
         store().initializePost({ ...otherPost, postId: 1, slug: 'first' });
         const response = deferred<Saved>();
         vi.mocked(savePost).mockReset().mockReturnValueOnce(response.promise);
-        const pending = store().submitPost('published');
+        const pending = store().submitPost('publish');
         await vi.waitFor(() => expect(savePost).toHaveBeenCalled());
 
         open();
@@ -545,7 +581,7 @@ describe('useNewPostStore 저장 중 다른 글을 열었을 때', () => {
       store().reset();
       return saved;
     });
-    expect(await store().submitPost('published')).toMatchObject({
+    expect(await store().submitPost('publish')).toMatchObject({
       success: true,
       isCurrent: false,
     });
@@ -556,7 +592,7 @@ describe('useNewPostStore 저장 중 다른 글을 열었을 때', () => {
       store().reset();
       return { success: false, error: '이유' };
     });
-    expect(await store().submitPost('published')).toEqual({
+    expect(await store().submitPost('publish')).toEqual({
       success: false,
       error: '"앞 글" 글을 저장하지 못했습니다: 이유',
     });
@@ -567,13 +603,13 @@ describe('useNewPostStore 저장 중 다른 글을 열었을 때', () => {
     vi.mocked(savePost)
       .mockReturnValueOnce(new Promise(() => {}))
       .mockResolvedValueOnce({ ...saved, postId: 9 } as Saved);
-    void store().submitPost('published');
+    void store().submitPost('publish');
     await vi.waitFor(() => expect(savePost).toHaveBeenCalledTimes(1));
 
     store().reset();
     store().setTitle('새 글');
     store().setContent('<p>새 본문</p>');
-    await store().submitPost('draft');
+    await store().submitPost('save');
 
     expect(vi.mocked(savePost).mock.calls[1][0]).toMatchObject({
       postId: null,
@@ -589,7 +625,7 @@ describe('useNewPostStore 저장 중 다른 글을 열었을 때', () => {
       store().setSlug('typed');
       return saved;
     });
-    await store().submitPost('draft');
+    await store().submitPost('save');
 
     expect(store().slug).toBe('typed');
     expect(selectIsDirty(store())).toBe(true);
@@ -629,7 +665,7 @@ describe('useNewPostStore 사진·태그와 저장이 겹칠 때', () => {
   it('새 글을 저장하는 중에 올린 사진은 저장이 만든 글에 붙는다', async () => {
     const response = deferred<Awaited<ReturnType<typeof savePost>>>();
     vi.mocked(savePost).mockReturnValueOnce(response.promise);
-    const saving = store().submitPost('draft');
+    const saving = store().submitPost('save');
     await vi.waitFor(() => expect(savePost).toHaveBeenCalled());
     const uploading = upload();
     await new Promise((resolve) => setTimeout(resolve, 20));
@@ -654,7 +690,7 @@ describe('useNewPostStore 사진·태그와 저장이 겹칠 때', () => {
     vi.mocked(uploadImage).mockReturnValueOnce(response.promise);
     const uploading = upload();
     await vi.waitFor(() => expect(uploadImage).toHaveBeenCalled());
-    const saving = store().submitPost('draft');
+    const saving = store().submitPost('save');
     expect(store().saveStatus).toBe('saving');
     response.resolve({ url: 'https://pub.example.com/a.png', postId: 200 });
     await Promise.all([saving, uploading]);
@@ -683,7 +719,7 @@ describe('useNewPostStore 사진·태그와 저장이 겹칠 때', () => {
       .mockResolvedValueOnce({ error: '이유' })
       .mockRejectedValueOnce(new TypeError('Failed to fetch'));
     const uploads = Promise.all([upload(), upload()]);
-    const saving = store().submitPost('draft');
+    const saving = store().submitPost('save');
 
     expect(await uploads).toEqual([
       { error: '이유' },
@@ -725,13 +761,13 @@ describe('useNewPostStore 사진·태그와 저장이 겹칠 때', () => {
       error: '이미 사용 중인 slug입니다',
     });
     const uploading = upload();
-    await store().submitPost('draft');
+    await store().submitPost('save');
     await uploading;
     expect(store().postId).toBe(200);
     expect(store().slug).toBe('');
 
     store().setTitle('second title');
-    await store().submitPost('draft');
+    await store().submitPost('save');
     expect(vi.mocked(savePost).mock.calls[1][0].slug).toBe('second-title');
   });
 
@@ -748,7 +784,7 @@ describe('useNewPostStore 사진·태그와 저장이 겹칠 때', () => {
 
   it('본문에 아직 넣지 않은 사진을 저장할 때 함께 알린다', async () => {
     store().setUnplacedPhotoUrl('https://pub.example.com/b.png');
-    await store().submitPost('draft');
+    await store().submitPost('save');
 
     expect(vi.mocked(savePost).mock.calls[0][0].unplacedPhotoUrl).toBe(
       'https://pub.example.com/b.png'

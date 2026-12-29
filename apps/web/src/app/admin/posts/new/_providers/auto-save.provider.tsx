@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import { selectIsDirty, useNewPostStore } from '../_store';
+import { notifyStatusChange } from '../_utils/notify-status-change';
 
 const intervalMs = 30000;
 
@@ -11,7 +12,6 @@ export function AutoSaveProvider() {
   const hasRequiredFields = useNewPostStore(
     (s) => s.title.trim().length > 0 && s.content.length > 0
   );
-  const status = useNewPostStore((s) => s.status);
   const saveStatus = useNewPostStore((s) => s.saveStatus);
   const submitPost = useNewPostStore((s) => s.submitPost);
 
@@ -24,12 +24,13 @@ export function AutoSaveProvider() {
   useEffect(() => {
     if (!isDirty || !hasRequiredFields || saveStatus === 'saving') return;
 
-    const timer = setTimeout(() => {
-      submitPost(status);
+    const timer = setTimeout(async () => {
+      const result = await submitPost('save');
+      if (result.success) notifyStatusChange(result.changedStatus);
     }, intervalMs);
 
     return () => clearTimeout(timer);
-  }, [changeCount, isDirty, hasRequiredFields, status, saveStatus, submitPost]);
+  }, [changeCount, isDirty, hasRequiredFields, saveStatus, submitPost]);
 
   // 저장과 사진 업로드에 쓰는 파일은 처음 쓸 때 따로 받아진다. 화면을 열 때 받아 두지 않으면 끊긴 상태의
   // 첫 저장이 실패하고, 받기에 실패한 파일은 새로 고침 전까지 다시 받아지지 않는다.

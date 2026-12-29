@@ -50,7 +50,7 @@ describe('TagSelectorAction', () => {
   it('태그의 답이 오기 전에 저장하면 그 저장에 태그가 들어간다', async () => {
     render(<TagSelectorAction allTags={[]} />);
     create('새태그');
-    const saving = store().submitPost('draft');
+    const saving = store().submitPost('save');
     await flush();
     expect(savePost).not.toHaveBeenCalled();
 
@@ -91,6 +91,6 @@ describe('TagSelectorAction', () => {
     await answers['새태그'](null);
 
     expect(toast.error).toHaveBeenCalledWith('태그 생성에 실패했습니다');
-    expect((await store().submitPost('draft')).success).toBe(true);
+    expect((await store().submitPost('save')).success).toBe(true);
   });
 });

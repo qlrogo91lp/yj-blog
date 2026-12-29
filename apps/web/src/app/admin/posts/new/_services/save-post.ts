@@ -30,7 +30,8 @@ type SavePostInput = {
   categoryId: number | null;
   seriesId: number | null;
   tagIds?: number[];
-  status: 'draft' | 'published';
+  /** save는 DB의 지금 발행 상태를 유지하고, publish만 공개한다 */
+  intent: 'save' | 'publish';
 };
 
 type SavePostResult =
@@ -47,7 +48,13 @@ export async function savePost(input: SavePostInput): Promise<SavePostResult> {
     return { success: false, error: '인증이 필요합니다' };
   }
 
-  const parsed = postFormSchema.safeParse({ ...input, contentFormat: 'html' });
+  const isPublishing = input.intent === 'publish';
+  const parsed = postFormSchema.safeParse({
+    ...input,
+    // 새 글에만 쓴다. 있는 글은 DB의 상태를 따른다
+    status: isPublishing ? 'published' : 'draft',
+    contentFormat: 'html',
+  });
   if (!parsed.success) {
     return { success: false, error: parsed.error.issues[0].message };
   }
@@ -78,21 +85,23 @@ export async function savePost(input: SavePostInput): Promise<SavePostResult> {
         thumbnailUrl: input.thumbnailUrl ?? null,
         categoryId,
         seriesId,
-        status,
       };
-      const saved = await updateLatestPost(input.postId, values, tagIds);
+      const saved = await updateLatestPost(
+        input.postId,
+        values,
+        tagIds,
+        isPublishing
+      );
       if (!saved) {
         return { success: false, error: '글을 찾을 수 없습니다' };
       }
-      const { publishedAt } = saved;
-
       await cleanupOrphanImages(input.postId, content, [
         input.thumbnailUrl,
         input.unplacedPhotoUrl,
       ]);
 
       revalidatePostCaches();
-      return { success: true, postId: input.postId, status, publishedAt };
+      return { success: true, postId: input.postId, ...saved };
     } else {
       // INSERT
       const publishedAt = status === 'published' ? new Date() : null;
@@ -134,17 +143,26 @@ export async function savePost(input: SavePostInput): Promise<SavePostResult> {
  *
  * 조건 없이 저장하면 봇의 저장이 끝나기를 기다렸다가 이어서 실행되는데, 봇이 붙인 태그는
  * 문장이 시작된 뒤에 생겨 보이지 않으므로 지워지지 않고 섞인다. 글이 없으면 null.
+ *
+ * 발행 상태도 읽은 값을 유지한다. 편집 화면이 아는 상태는 열었을 때의 것이라, 그 값을 쓰면 다른 곳에서
+ * 비공개로 바꾼 글이 다시 공개되거나 발행한 글이 비공개로 돌아간다.
  */
 async function updateLatestPost(
   postId: number,
-  values: Partial<typeof posts.$inferInsert> & {
-    status: 'draft' | 'published';
-  },
-  tagIds: number[]
-): Promise<{ publishedAt: Date | null } | null> {
+  values: Partial<typeof posts.$inferInsert>,
+  tagIds: number[],
+  isPublishing: boolean
+): Promise<{
+  status: 'draft' | 'published';
+  publishedAt: Date | null;
+} | null> {
   for (let attempt = 1; attempt <= maxSaveAttempts; attempt++) {
     const [current] = await db
-      .select({ publishedAt: posts.publishedAt, version: postVersion })
+      .select({
+        status: posts.status,
+        publishedAt: posts.publishedAt,
+        version: postVersion,
+      })
       .from(posts)
       .where(eq(posts.id, postId))
       .limit(1);
@@ -153,17 +171,16 @@ async function updateLatestPost(
     // publishedAt은 클라이언트 입력을 신뢰하지 않고 DB 현재값 기준으로 결정한다.
     // - published: 이미 있으면 유지, 없으면(첫 발행) 지금
     // - draft: null
+    const status = isPublishing ? 'published' : current.status;
     const publishedAt =
-      values.status === 'published'
-        ? (current.publishedAt ?? new Date())
-        : null;
+      status === 'published' ? (current.publishedAt ?? new Date()) : null;
 
     const saved = await updatePostWithTags(
       and(eq(posts.id, postId), eq(postVersion, current.version)),
-      { ...values, publishedAt },
+      { ...values, status, publishedAt },
       tagIds
     );
-    if (saved) return { publishedAt };
+    if (saved) return { status, publishedAt };
   }
   throw new Error('저장하는 동안 글이 계속 바뀌었습니다');
 }

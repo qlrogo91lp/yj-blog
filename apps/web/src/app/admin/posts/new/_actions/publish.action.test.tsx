@@ -66,7 +66,7 @@ describe('PublishAction', () => {
     await click(dialogButton('발행'));
 
     expect(savePost).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ status: 'published' })
+      expect.objectContaining({ intent: 'publish' })
     );
     expect(push).toHaveBeenCalledWith('/posts/my-post');
   });
@@ -144,8 +144,27 @@ describe('PublishAction', () => {
     await click(screen.getByRole('button', { name: '완료' }));
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(savePost).toHaveBeenCalledTimes(1);
+    expect(savePost).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ intent: 'save' })
+    );
     expect(push).toHaveBeenCalledWith('/posts/my-post');
+  });
+
+  it('그 사이 비공개가 된 글의 "완료"는 공개하지 않고 편집 화면에 남아 알린다', async () => {
+    vi.mocked(savePost).mockResolvedValue({
+      ...saved,
+      status: 'draft',
+      publishedAt: null,
+    });
+    useNewPostStore.getState().setStatus('published');
+    render(<PublishAction />);
+    await click(screen.getByRole('button', { name: '완료' }));
+
+    expect(push).not.toHaveBeenCalled();
+    expect(toast.warning).toHaveBeenCalledWith(
+      expect.stringContaining('비공개로 바뀐 글이라')
+    );
+    expect(screen.getByRole('button', { name: '발행' })).toBeInTheDocument();
   });
 
   it('기다리는 사이 다른 글을 열었으면 글 화면으로 끌어내지 않는다', async () => {

@@ -12,6 +12,9 @@ type SubmitResult =
       slug: string;
       /** 답이 왔을 때 화면에 아직 같은 글이 열려 있는지 */
       isCurrent: boolean;
+      status: PostStatus;
+      /** 저장만 했는데 이 화면이 알던 발행 상태와 달라졌으면 그 상태 */
+      changedStatus: PostStatus | null;
     }
   | { success: false; error: string };
 
@@ -86,7 +89,8 @@ type Action = {
     type: 'thumbnail' | 'content',
     isCurrent: () => boolean
   ) => Promise<UploadPhotoResult | null>;
-  submitPost: (status: PostStatus) => Promise<SubmitResult>;
+  /** save는 지금 발행 상태를 유지한 채 저장하고, publish는 공개한다 */
+  submitPost: (intent: 'save' | 'publish') => Promise<SubmitResult>;
 };
 
 export const selectIsDirty = (s: {
@@ -215,7 +219,7 @@ export const useNewPostStore = create<State & Action>((set, get) => ({
       }
     });
   },
-  submitPost: async (status) => {
+  submitPost: async (intent) => {
     // 이미 저장이 진행 중이면 새 요청을 받지 않는다 — 자동저장과 수동 저장/발행이
     // 동시에 서버로 나가 발행 글이 임시저장으로 되돌아가는 레이스를 막는 단일 관문.
     if (get().saveStatus === 'saving') {
@@ -261,14 +265,20 @@ export const useNewPostStore = create<State & Action>((set, get) => ({
             tagIds: state.tagIds,
             thumbnailUrl: state.thumbnailUrl,
             unplacedPhotoUrl: state.unplacedPhotoUrl,
-            status,
+            intent,
           });
 
           // 답을 기다리는 사이 다른 글을 열었다. 이 답을 반영하면 새로 연 글이 앞 글의 번호로
           // 저장돼 앞 글을 덮어쓴다
           if (!isCurrent()) {
             return result.success
-              ? { success: true, slug, isCurrent: false }
+              ? {
+                  success: true,
+                  slug,
+                  isCurrent: false,
+                  status: result.status,
+                  changedStatus: null,
+                }
               : {
                   success: false,
                   error: `"${state.title}" 글을 저장하지 못했습니다: ${result.error}`,
@@ -284,14 +294,22 @@ export const useNewPostStore = create<State & Action>((set, get) => ({
               saveStatus: 'saved',
               lastSavedAt: new Date(),
             });
-            return { success: true, slug, isCurrent: true };
+            const isChanged =
+              intent === 'save' && result.status !== state.status;
+            return {
+              success: true,
+              slug,
+              isCurrent: true,
+              status: result.status,
+              changedStatus: isChanged ? result.status : null,
+            };
           }
 
           // 저장되지 않았다는 답을 받았으므로, 다음 저장은 고친 제목으로 slug를 다시 만든다. 시각으로 만든
           // slug는 다른 글과 겹칠 일이 없으므로, 발행이 거절됐다면 브라우저가 스스로 다시 보낸 요청일 수
           // 있다. 그때 비우면 다음 발행에서 공개 글이 하나 더 생긴다
           const isMaybePublished =
-            status === 'published' && /^post-\d{13}$/.test(slug);
+            intent === 'publish' && /^post-\d{13}$/.test(slug);
           const shouldClearSlug =
             isSlugKept && !isMaybePublished && get().slug === slug;
           if (shouldClearSlug) set({ slug: '' });
