@@ -1,4 +1,10 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installPopStateGuard } from '@/lib/popstate-guard';
 import { useNewPostStore } from '../_store';
@@ -38,13 +44,22 @@ const link = (href: string, extra: object = {}) => (
  */
 const restore = vi.fn();
 installPopStateGuard();
-const waitForPopState = () =>
-  act(
-    () =>
-      new Promise<void>((resolve) => {
-        setTimeout(resolve, 50);
-      })
-  );
+
+/**
+ * 기록을 옮기고 결과가 나올 때까지 기다린다. jsdom은 한 번 옮길 때 타이머를 두 번 거치고, 막으면 되돌아오느라
+ * 두 번 더 거친다. 정해 둔 시간만 기다리면 테스트가 잠깐 멈췄을 때 그 시간이 먼저 끝난다.
+ */
+const traverse = async (move: () => void, check: () => void) => {
+  await act(async () => {
+    move();
+    await vi.waitFor(check);
+  });
+};
+const expectAsked = () => {
+  expect(window.location.pathname).toBe(editorPath);
+  expect(dialog()).toBeInTheDocument();
+};
+const expectLeft = () => expect(restore).toHaveBeenCalled();
 
 describe('LeaveGuardHandler', () => {
   beforeEach(() => {
@@ -56,6 +71,8 @@ describe('LeaveGuardHandler', () => {
   });
 
   afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
     window.removeEventListener('popstate', restore, { capture: true });
   });
 
@@ -143,32 +160,94 @@ describe('LeaveGuardHandler', () => {
     render(<LeaveGuardHandler />);
     act(() => store().setTitle('쓰던 글'));
 
-    window.history.back();
-    await waitForPopState();
-    expect(dialog()).toBeInTheDocument();
-    expect(window.location.pathname).toBe(editorPath);
+    await traverse(() => window.history.back(), expectAsked);
     expect(restore).not.toHaveBeenCalled();
 
     clickButton('취소');
     expect(store().title).toBe('쓰던 글');
 
-    window.history.back();
-    await waitForPopState();
-    clickButton('나가기');
-    await waitForPopState();
+    await traverse(() => window.history.back(), expectAsked);
+    await traverse(() => clickButton('나가기'), expectLeft);
     expect(window.location.pathname).toBe('/admin/posts');
     expect(restore).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    ['바로 돌아와도', []],
+    ['한 칸 앞을 지나 돌아와도', [{ index: 1, path: '/admin/posts' }]],
+  ])(
+    '화면이 멈춘 사이 뒤로 가기를 두 번 누르면 %s 원래 주소에서 묻고, "나가기"는 두 칸 간다',
+    (_, passed) => {
+      // jsdom에는 Navigation API가 없고 연달아 옮긴 기록도 브라우저와 다르게 처리해, 닿은 자리를 직접 알린다
+      let currentEntry = { index: 2 };
+      vi.stubGlobal('navigation', {
+        get currentEntry() {
+          return currentEntry;
+        },
+      });
+      const go = vi.spyOn(window.history, 'go').mockImplementation(() => {});
+      const land = (index: number, path: string) => {
+        currentEntry = { index };
+        window.history.replaceState(null, '', path);
+        act(() => void window.dispatchEvent(new PopStateEvent('popstate')));
+      };
+      render(<LeaveGuardHandler />);
+      act(() => store().setTitle('쓰던 글'));
+
+      land(0, '/admin');
+      expect(go).toHaveBeenLastCalledWith(2);
+      passed.forEach(({ index, path }) => {
+        land(index, path);
+        expect(go).toHaveBeenLastCalledWith(2 - index);
+      });
+      expect(dialog()).not.toBeInTheDocument();
+      land(2, editorPath);
+      expect(dialog()).toBeInTheDocument();
+      expect(restore).not.toHaveBeenCalled();
+
+      clickButton('나가기');
+      expect(go).toHaveBeenLastCalledWith(-2);
+    }
+  );
+
   it('저장된 상태에서는 뒤로 가기를 막지 않는다', async () => {
     render(<LeaveGuardHandler />);
-    window.history.back();
-    await waitForPopState();
+    await traverse(() => window.history.back(), expectLeft);
 
     expect(dialog()).not.toBeInTheDocument();
     expect(window.location.pathname).toBe('/admin/posts');
     expect(restore).toHaveBeenCalledTimes(1);
   });
+
+  it.each(['뒤로 가기', '링크 클릭'])(
+    '%s 뒤에 취소하면 쓰던 칸으로 초점이 돌아온다',
+    async (how) => {
+      render(
+        <>
+          <textarea aria-label="본문" />
+          {link('/admin/comments')}
+          <LeaveGuardHandler />
+        </>
+      );
+      act(() => store().setTitle('쓰던 글'));
+      const body = screen.getByRole('textbox', { name: '본문' });
+      act(() => body.focus());
+
+      if (how === '뒤로 가기') {
+        await traverse(() => window.history.back(), expectAsked);
+      } else {
+        // 브라우저는 누르는 순간 초점을 링크로 옮긴 뒤 click을 보낸다
+        const anchor = screen.getByRole('link');
+        fireEvent.pointerDown(anchor);
+        act(() => anchor.focus());
+        fireEvent.click(anchor, { detail: 1 });
+      }
+      expect(body).not.toHaveFocus();
+      clickButton('취소');
+
+      await waitFor(() => expect(body).toHaveFocus());
+    }
+  );
 
   it('탭을 닫거나 새로 고침할 때 저장하지 않은 내용이 있을 때만 막는다', () => {
     render(<LeaveGuardHandler />);

@@ -12,12 +12,19 @@ type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onConfirm: () => void;
+  /** 창이 닫힌 뒤 초점을 옮길 때 부른다 */
+  onCloseAutoFocus: (event: Event) => void;
 };
 
-export function LeaveConfirmDialog({ open, onOpenChange, onConfirm }: Props) {
+export function LeaveConfirmDialog({
+  open,
+  onOpenChange,
+  onConfirm,
+  onCloseAutoFocus,
+}: Props) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent onCloseAutoFocus={onCloseAutoFocus}>
         <DialogHeader>
           <DialogTitle>저장하지 않고 나갈까요?</DialogTitle>
           <DialogDescription>
