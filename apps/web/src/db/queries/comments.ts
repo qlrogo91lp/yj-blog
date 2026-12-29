@@ -1,5 +1,14 @@
 import { unstable_cache } from 'next/cache';
-import { and, count, desc, eq, inArray, isNull, notExists } from 'drizzle-orm';
+import {
+  and,
+  count,
+  desc,
+  eq,
+  inArray,
+  isNull,
+  notExists,
+  sql,
+} from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { db } from '@/db';
 import { CACHE_TAGS } from '@/db/cache-tags';
@@ -10,15 +19,22 @@ import type {
   CommentWithReplies,
 } from '@/types';
 
-// 화면에 넘기는 칸. 여기에 더한 칸은 브라우저까지 나간다
+// 화면에 넘기는 칸. 여기에 더한 칸은 브라우저까지 나간다.
+// 지운 댓글은 표시에 필요한 값만 넘기고 나머지는 비운다
 const commentViewColumns = {
   id: comments.id,
   postId: comments.postId,
-  authorName: comments.authorName,
-  content: comments.content,
+  authorName: sql<string>`case when ${comments.isDeleted} then '' else ${comments.authorName} end`,
+  content: sql<string>`case when ${comments.isDeleted} then '' else ${comments.content} end`,
   isDeleted: comments.isDeleted,
-  isAuthor: comments.isAuthor,
+  isAuthor: sql<boolean>`${comments.isAuthor} and not ${comments.isDeleted}`,
   createdAt: comments.createdAt,
+};
+
+// 관리자 답글을 지워도 "답변 완료"가 그대로이려면 작성자 여부가 필요하다
+const adminCommentViewColumns = {
+  ...commentViewColumns,
+  isAuthor: comments.isAuthor,
 };
 
 async function selectCommentsByPostIdUncached(
@@ -58,7 +74,7 @@ export async function selectCommentsByPostId(
 ): Promise<CommentWithReplies[]> {
   return unstable_cache(
     () => selectCommentsByPostIdUncached(postId),
-    ['comments-by-post-v2', String(postId)],
+    ['comments-by-post-v3', String(postId)],
     { tags: [CACHE_TAGS.comments] }
   )();
 }
@@ -140,7 +156,7 @@ export const getAllCommentsForAdmin = unstable_cache(
     const [topLevelRows, totalResult] = await Promise.all([
       db
         .select({
-          comment: commentViewColumns,
+          comment: adminCommentViewColumns,
           postTitle: posts.title,
           postSlug: posts.slug,
         })
@@ -161,7 +177,7 @@ export const getAllCommentsForAdmin = unstable_cache(
       topLevelIds.length > 0
         ? await db
             .select({
-              comment: commentViewColumns,
+              comment: adminCommentViewColumns,
               parentId: comments.parentId,
             })
             .from(comments)
@@ -186,7 +202,7 @@ export const getAllCommentsForAdmin = unstable_cache(
       total: totalResult[0].total,
     };
   },
-  ['admin-comments-list-v2'],
+  ['admin-comments-list-v3'],
   { tags: [CACHE_TAGS.comments] }
 );
 
