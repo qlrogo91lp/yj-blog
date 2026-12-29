@@ -1,7 +1,10 @@
 import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
+  // `next dev`가 AI 도구용 AGENTS.md를 만들지 않게 한다. 규칙은 루트 CLAUDE.md에 둔다.
+  agentRules: false,
   experimental: {
+    agentUpgrade: false,
     serverActions: {
       bodySizeLimit: '10mb',
     },
