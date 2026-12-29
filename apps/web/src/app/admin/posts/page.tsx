@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { getAllPostsForAdmin } from '@/db/queries/posts';
+import { requireAdmin } from '@/lib/admin-auth';
 import { AdminPageHeader } from '../_components/admin-page-header';
 import { PostStatusFilterAction } from './_actions/post-status-filter.action';
 import { PostRow } from './_components/post-row';
@@ -11,6 +12,8 @@ type Props = {
 };
 
 export default async function AdminPostsPage({ searchParams }: Props) {
+  await requireAdmin();
+
   const { status } = await searchParams;
   const current = status === 'published' || status === 'draft' ? status : 'all';
 

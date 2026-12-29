@@ -3,7 +3,10 @@
 import { revalidatePath, revalidateTag } from 'next/cache';
 import bcrypt from 'bcryptjs';
 import { CACHE_TAGS } from '@/db/cache-tags';
-import { selectCommentById, softDeleteComment } from '@/db/queries/comments';
+import {
+  selectCommentPasswordHash,
+  softDeleteComment,
+} from '@/db/queries/comments';
 import { commentPasswordSchema } from '@/types/comment';
 
 type Result = { success: true } | { success: false; error: string };
@@ -18,7 +21,7 @@ export async function removeComment(
     return { success: false, error: '비밀번호를 입력해주세요' };
   }
 
-  const comment = await selectCommentById(commentId);
+  const comment = await selectCommentPasswordHash(commentId);
   if (!comment) return { success: false, error: '댓글을 찾을 수 없습니다' };
 
   const isValid = await bcrypt.compare(

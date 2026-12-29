@@ -2,10 +2,13 @@ import {
   getCategoriesWithPostCount,
   selectUncategorizedPosts,
 } from '@/db/queries/categories';
+import { requireAdmin } from '@/lib/admin-auth';
 import { CategoryBoardAction } from './_actions/category-board.action';
 import { UncategorizedBanner } from './_components/uncategorized-banner';
 
 export default async function AdminCategoriesPage() {
+  await requireAdmin();
+
   const [categories, uncategorized] = await Promise.all([
     getCategoriesWithPostCount(),
     selectUncategorizedPosts(),

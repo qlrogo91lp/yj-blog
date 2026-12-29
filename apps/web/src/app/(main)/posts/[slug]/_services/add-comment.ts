@@ -3,7 +3,7 @@
 import { revalidatePath, revalidateTag } from 'next/cache';
 import bcrypt from 'bcryptjs';
 import { CACHE_TAGS } from '@/db/cache-tags';
-import { insertComment, selectCommentById } from '@/db/queries/comments';
+import { insertComment, selectCommentEmail } from '@/db/queries/comments';
 import { selectPostBySlug } from '@/db/queries/posts';
 import { sendCommentNotification } from '@/lib/discord';
 import { sendReplyNotification } from '@/lib/email';
@@ -47,7 +47,7 @@ export async function addComment(
     }
 
     if (parentId && post) {
-      const parent = await selectCommentById(parentId);
+      const parent = await selectCommentEmail(parentId);
       if (parent?.email) {
         await sendReplyNotification({
           to: parent.email,

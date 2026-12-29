@@ -8,6 +8,7 @@ import {
 } from '@/components/ui/table';
 import { getBlogSettings } from '@/db/queries/settings';
 import { selectTopReferrers } from '@/db/queries/statistics';
+import { requireAdmin } from '@/lib/admin-auth';
 import { AdminPageHeader } from '../../_components/admin-page-header';
 import { PeriodFilterAction } from '../_actions/period-filter.action';
 import { AnalyticsLinkButton } from '../_components/analytics-link-button';
@@ -22,6 +23,8 @@ type Props = {
 };
 
 export default async function AdminReferrersPage({ searchParams }: Props) {
+  await requireAdmin();
+
   const { days: daysParam } = await searchParams;
   const parsed = Number(daysParam);
   const days =

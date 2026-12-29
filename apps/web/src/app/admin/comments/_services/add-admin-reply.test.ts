@@ -12,12 +12,12 @@ vi.mock('next/cache', () => ({
 }));
 
 const insertCommentMock = vi.fn(async (..._args: unknown[]) => ({ id: 1 }));
-const selectCommentByIdMock = vi.fn(
+const selectCommentEmailMock = vi.fn(
   async (..._args: unknown[]) => null as { email: string | null } | null
 );
 vi.mock('@/db/queries/comments', () => ({
   insertComment: (...args: unknown[]) => insertCommentMock(...args),
-  selectCommentById: (...args: unknown[]) => selectCommentByIdMock(...args),
+  selectCommentEmail: (...args: unknown[]) => selectCommentEmailMock(...args),
 }));
 
 const selectPostBySlugMock = vi.fn(async (..._args: unknown[]) => ({
@@ -47,8 +47,8 @@ describe('addAdminReply', () => {
   beforeEach(() => {
     authState.userId = 'user_test';
     insertCommentMock.mockClear();
-    selectCommentByIdMock.mockReset();
-    selectCommentByIdMock.mockResolvedValue(null);
+    selectCommentEmailMock.mockReset();
+    selectCommentEmailMock.mockResolvedValue(null);
     selectPostBySlugMock.mockClear();
     getBlogSettingsMock.mockClear();
     sendReplyNotificationMock.mockClear();
@@ -92,7 +92,7 @@ describe('addAdminReply', () => {
   });
 
   it('부모 댓글에 이메일이 있으면 답글 알림 이메일을 보낸다', async () => {
-    selectCommentByIdMock.mockResolvedValue({ email: 'parent@example.com' });
+    selectCommentEmailMock.mockResolvedValue({ email: 'parent@example.com' });
     await addAdminReply(1, 'my-post', 10, { content: '답글입니다' });
     expect(sendReplyNotificationMock).toHaveBeenCalledWith(
       expect.objectContaining({ to: 'parent@example.com' })
@@ -100,7 +100,7 @@ describe('addAdminReply', () => {
   });
 
   it('부모 댓글에 이메일이 없으면 알림을 보내지 않는다', async () => {
-    selectCommentByIdMock.mockResolvedValue({ email: null });
+    selectCommentEmailMock.mockResolvedValue({ email: null });
     await addAdminReply(1, 'my-post', 10, { content: '답글입니다' });
     expect(sendReplyNotificationMock).not.toHaveBeenCalled();
   });

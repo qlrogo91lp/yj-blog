@@ -1,7 +1,10 @@
 import { selectSeriesListForAdmin } from '@/db/queries/series';
+import { requireAdmin } from '@/lib/admin-auth';
 import { SeriesStackAction } from './_actions/series-stack.action';
 
 export default async function AdminSeriesPage() {
+  await requireAdmin();
+
   const seriesList = await selectSeriesListForAdmin();
 
   const ongoingCount = seriesList.filter(

@@ -1,15 +1,14 @@
 'use server';
 
 import { revalidatePath, revalidateTag } from 'next/cache';
-import { auth } from '@clerk/nextjs/server';
 import { CACHE_TAGS } from '@/db/cache-tags';
 import { deleteCategory } from '@/db/queries/categories';
+import { isAdmin } from '@/lib/admin-auth';
 
 type Result = { success: true } | { success: false; error: string };
 
 export async function removeCategory(id: number): Promise<Result> {
-  const { userId } = await auth();
-  if (!userId) {
+  if (!(await isAdmin())) {
     return { success: false, error: '인증이 필요합니다' };
   }
 

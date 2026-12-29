@@ -1,8 +1,7 @@
-import { redirect } from 'next/navigation';
-import { auth } from '@clerk/nextjs/server';
 import { getCategories } from '@/db/queries/categories';
 import { selectSeriesList } from '@/db/queries/series';
 import { getAllTags } from '@/db/queries/tags';
+import { requireAdmin } from '@/lib/admin-auth';
 import { CategorySelectorAction } from './_actions/category-selector.action';
 import { EditorToolbarAction } from './_actions/editor-toolbar.action';
 import { SeoSectionAction } from './_actions/seo-section.action';
@@ -17,8 +16,7 @@ import { AutoSaveProvider } from './_providers/auto-save.provider';
 import { EditorProvider } from './_providers/editor.provider';
 
 export default async function NewPostPage() {
-  const { userId } = await auth();
-  if (!userId) redirect('/sign-in');
+  await requireAdmin();
 
   const [categories, tags, seriesList] = await Promise.all([
     getCategories(),

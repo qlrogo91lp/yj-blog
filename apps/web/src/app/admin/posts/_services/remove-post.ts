@@ -1,20 +1,19 @@
 'use server';
 
 import { revalidateTag } from 'next/cache';
-import { auth } from '@clerk/nextjs/server';
 import { eq } from 'drizzle-orm';
 import { db } from '@/db';
 import { CACHE_TAGS } from '@/db/cache-tags';
 import { deletePostById } from '@/db/queries/posts';
 import { postImages } from '@/db/schema';
+import { isAdmin } from '@/lib/admin-auth';
 import { deleteR2Objects } from '@/lib/r2';
 import { revalidatePostCaches } from '@/lib/revalidate-posts';
 
 type Result = { success: true } | { success: false; error: string };
 
 export async function removePost(postId: number): Promise<Result> {
-  const { userId } = await auth();
-  if (!userId) {
+  if (!(await isAdmin())) {
     return { success: false, error: '인증이 필요합니다' };
   }
 
