@@ -39,7 +39,11 @@ vi.mock('@/db', async () => {
 
 const slug = 'seiko-sne597';
 const props = { params: Promise.resolve({ slug }) };
-const site = 'https://yjlogs.com';
+// 사이트맵이 불러올 때 한 번만 읽으므로 import보다 먼저 정한다
+const site = vi.hoisted(() => {
+  process.env.NEXT_PUBLIC_SITE_URL = 'https://yjlogs.com';
+  return process.env.NEXT_PUBLIC_SITE_URL;
+});
 
 let postId: number;
 
@@ -55,7 +59,6 @@ async function readSitemap() {
 }
 
 beforeEach(async () => {
-  vi.stubEnv('NEXT_PUBLIC_SITE_URL', site);
   await db.delete(posts);
   await db.delete(categories);
   await db.delete(blogSettings);

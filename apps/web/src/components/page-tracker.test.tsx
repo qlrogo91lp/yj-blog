@@ -6,7 +6,9 @@ const state = vi.hoisted(() => ({ pathname: '/' }));
 
 vi.mock('next/navigation', () => ({ usePathname: () => state.pathname }));
 
-const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => ({}));
+const fetchMock = vi.fn<(url: string, init: RequestInit) => Promise<object>>(
+  async () => ({})
+);
 
 /** 그 주소를 열었을 때 보낸 내용. 보내지 않았으면 null. */
 function track(pathname: string) {

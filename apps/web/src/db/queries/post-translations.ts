@@ -19,17 +19,19 @@ async function selectEnglishPostBySlugUncached(slug: string) {
   const [row] = await db
     .select({
       translationId: postTranslations.id,
-      id: posts.id,
-      slug: posts.slug,
-      title: postTranslations.title,
-      content: postTranslations.content,
-      contentFormat: postTranslations.contentFormat,
-      excerpt: postTranslations.excerpt,
-      metaTitle: postTranslations.metaTitle,
-      thumbnailUrl: posts.thumbnailUrl,
-      views: postTranslations.views,
-      publishedAt: postTranslations.publishedAt,
-      updatedAt: postTranslations.updatedAt,
+      post: {
+        id: posts.id,
+        slug: posts.slug,
+        title: postTranslations.title,
+        content: postTranslations.content,
+        contentFormat: postTranslations.contentFormat,
+        excerpt: postTranslations.excerpt,
+        metaTitle: postTranslations.metaTitle,
+        thumbnailUrl: posts.thumbnailUrl,
+        views: postTranslations.views,
+        publishedAt: postTranslations.publishedAt,
+        updatedAt: postTranslations.updatedAt,
+      },
       category: { name: categories.name, nameEn: categories.nameEn },
       koreanStatus: posts.status,
     })
@@ -46,12 +48,7 @@ async function selectEnglishPostBySlugUncached(slug: string) {
     .innerJoin(tags, eq(postTranslationTags.tagId, tags.id))
     .where(eq(postTranslationTags.translationId, row.translationId));
 
-  const {
-    translationId: _translationId,
-    koreanStatus,
-    category,
-    ...post
-  } = row;
+  const { post, category, koreanStatus } = row;
   return {
     ...post,
     category: category && { name: category.nameEn?.trim() || category.name },
