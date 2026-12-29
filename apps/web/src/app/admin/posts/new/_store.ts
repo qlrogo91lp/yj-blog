@@ -143,6 +143,8 @@ export const useNewPostStore = create<State & Action>((set, get) => ({
     if (get().saveStatus === 'saving') {
       return { success: false, error: '이미 저장 중입니다' };
     }
+    // 첫 await 전에 잠근다 — 그 뒤에 잠그면 같은 순간의 두 호출이 모두 위 검사를 지난다
+    set({ saveStatus: 'saving' });
 
     // 동적 import: save-post.ts는 'use server' 파일로 db/index.ts(neon 호출)를 정적 참조하면
     // DATABASE_URL 없는 Vitest 환경에서 스토어 import만으로도 크래시난다.
@@ -150,8 +152,6 @@ export const useNewPostStore = create<State & Action>((set, get) => ({
     const state = get();
     const changeCountAtStart = state.changeCount;
     const slug = state.slug || generateSlug(state.title);
-
-    set({ saveStatus: 'saving' });
 
     const result = await savePost({
       postId: state.postId,

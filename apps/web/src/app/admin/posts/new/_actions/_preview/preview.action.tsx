@@ -21,22 +21,31 @@ export function PreviewDialogAction({ open, onOpenChange }: Props) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-[80vw] max-h-[80vh] overflow-y-auto">
-        <DialogHeader>
+      {/*
+        본문이 실제 글과 같은 폭(--article-width)이 되도록 창은 넓은 사진(--content-width)까지
+        담고, 좌우 여백 없이 안쪽 영역만 스크롤한다. 테두리 대신 ring을 써 폭을 차지하지 않게 한다.
+      */}
+      <DialogContent className="flex max-h-[80vh] max-w-full flex-col gap-0 overflow-hidden border-0 p-0 ring-1 ring-border sm:max-w-[calc(var(--content-width)+4rem)]">
+        <DialogHeader className="border-b px-6 py-4">
           <DialogTitle>미리보기</DialogTitle>
           <DialogDescription className="sr-only">
             작성 중인 글의 미리보기입니다
           </DialogDescription>
         </DialogHeader>
-        <ArticleContainer className="mt-4">
-          <article>
-            <h1 className="text-3xl font-bold mb-6">{title || '제목 없음'}</h1>
-            <div
-              className="prose prose-neutral dark:prose-invert max-w-none"
-              dangerouslySetInnerHTML={{ __html: content }}
-            />
-          </article>
-        </ArticleContainer>
+        {/* 스크롤바 모양과 자리를 실제 글 화면(html)과 같게 둔다 */}
+        <div className="min-h-0 overflow-y-auto py-8 [scrollbar-color:var(--border)_transparent] [scrollbar-gutter:stable] [scrollbar-width:thin]">
+          <ArticleContainer>
+            <article>
+              <h1 className="mb-6 text-4xl leading-tight font-bold sm:text-5xl">
+                {title || '제목 없음'}
+              </h1>
+              <div
+                className="prose prose-neutral max-w-none dark:prose-invert"
+                dangerouslySetInnerHTML={{ __html: content }}
+              />
+            </article>
+          </ArticleContainer>
+        </div>
       </DialogContent>
     </Dialog>
   );

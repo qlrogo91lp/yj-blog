@@ -261,3 +261,29 @@ describe('useNewPostStore.submitPost', () => {
     expect(useNewPostStore.getState().saveStatus).toBe('saved');
   });
 });
+
+describe('useNewPostStore submitPost 중복 요청', () => {
+  beforeEach(() => {
+    useNewPostStore.getState().reset();
+    vi.mocked(savePost).mockReset();
+  });
+
+  it('같은 순간에 두 번 불러도 서버에는 한 번만 저장한다', async () => {
+    vi.mocked(savePost).mockResolvedValue({
+      success: true,
+      postId: 1,
+      status: 'published',
+      publishedAt: new Date(),
+    });
+    useNewPostStore.getState().setTitle('제목');
+    useNewPostStore.getState().setContent('<p>본문</p>');
+
+    // 동적 import를 먼저 끝내 둔다 — 첫 로드가 겹치면 vitest가 mock 대신 원본을 읽는다
+    await import('./_services/save-post');
+
+    const { submitPost } = useNewPostStore.getState();
+    await Promise.all([submitPost('published'), submitPost('published')]);
+
+    expect(savePost).toHaveBeenCalledTimes(1);
+  });
+});
