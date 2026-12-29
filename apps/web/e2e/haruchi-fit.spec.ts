@@ -5,7 +5,7 @@ const APP_STORE_URL = 'https://apps.apple.com/app/id6824680383';
 
 /** 워치 구간을 고정된 동안의 진행도(0~1)까지 스크롤한다. */
 async function scrollWatchTo(page: Page, progress: number) {
-  await page.getByTestId('watch-pin').evaluate((el, value) => {
+  await page.getByTestId('watch-pin').evaluate((el: HTMLElement, value) => {
     const top = el.getBoundingClientRect().top + window.scrollY;
     window.scrollTo(0, top + (el.offsetHeight - window.innerHeight) * value);
   }, progress);
@@ -180,7 +180,7 @@ function isWatchStageUncut(page: Page) {
 }
 
 const pinHeight = (page: Page) =>
-  page.getByTestId('watch-pin').evaluate((el) => el.offsetHeight);
+  page.getByTestId('watch-pin').evaluate((el: HTMLElement) => el.offsetHeight);
 
 test.describe('세로로 든 작은 폰', () => {
   test.use({ viewport: { width: 375, height: 667 } });

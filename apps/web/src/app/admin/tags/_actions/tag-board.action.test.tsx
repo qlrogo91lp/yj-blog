@@ -13,8 +13,8 @@ vi.mock('../_components/tag-chip', () => ({
   ),
 }));
 
-vi.mock('@/app/admin/posts/new/_services/add-tag', () => ({
-  addTag: vi.fn(async () => ({
+vi.mock('../_services/add-board-tag', () => ({
+  addBoardTag: vi.fn(async () => ({
     success: true,
     tag: { id: 9, name: 'new', slug: 'new' },
   })),
