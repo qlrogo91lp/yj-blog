@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { NextRequest } from 'next/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import proxy from './proxy';
+import proxy, { config } from './proxy';
 
 const { state } = vi.hoisted(() => ({
   state: { userId: null as string | null },
@@ -31,6 +31,10 @@ beforeEach(() => {
 });
 
 describe('proxy', () => {
+  it('관리자 주소 전체에서 실행된다', () => {
+    expect(config.matcher).toContain('/admin/:path*');
+  });
+
   it('로그인하지 않으면 관리자 주소에서 홈으로 보낸다', async () => {
     for (const path of ['/admin', '/admin/posts/1/edit']) {
       const response = await run(path);

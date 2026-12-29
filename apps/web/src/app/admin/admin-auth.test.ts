@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
  * 관리자 화면, 관리자용 server action과 API가 저마다 `@/lib/admin-auth`로
@@ -11,13 +11,14 @@ const publicActions = [
   '/src/app/(main)/posts/[slug]/_services/remove-comment.ts',
 ];
 
-/** 누구나 쓰는 API. `/api/bot`은 봇 전용 키로 따로 확인한다 */
+/** 누구나 쓰는 API */
 const publicRoutes = [
   '/src/app/api/posts/route.ts',
   '/src/app/api/posts/tags/route.ts',
   '/src/app/api/track/route.ts',
   '/src/app/feed.xml/route.ts',
 ];
+/** 로그인 대신 봇 전용 키로 확인하는 API */
 const botRoutePrefix = '/src/app/api/bot/';
 
 const { auth, touched } = vi.hoisted(() => ({
@@ -65,20 +66,20 @@ declare global {
 }
 
 const screens = import.meta.glob<Module>(
-  '/src/app/**/admin/**/{page,layout,template,default}.tsx'
+  '/src/app/**/admin/**/{page,layout,template,default}.{ts,tsx,js,jsx}'
 );
-const routes = import.meta.glob<Module>('/src/app/**/route.{ts,tsx}');
+const routes = import.meta.glob<Module>('/src/app/**/route.{ts,tsx,js,jsx}');
 const modules = import.meta.glob<Module>([
-  '/src/**/*.{ts,tsx}',
-  '!/src/**/*.test.{ts,tsx}',
+  '/src/**/*.{ts,tsx,js,jsx}',
+  '!/src/**/*.test.{ts,tsx,js,jsx}',
 ]);
 const sources = import.meta.glob<string>(
-  ['/src/**/*.{ts,tsx}', '!/src/**/*.test.{ts,tsx}'],
+  ['/src/**/*.{ts,tsx,js,jsx}', '!/src/**/*.test.{ts,tsx,js,jsx}'],
   { query: '?raw', import: 'default', eager: true }
 );
 
 const pagePaths = Object.keys(screens).filter((path) =>
-  path.endsWith('/page.tsx')
+  /\/page\.[jt]sx?$/.test(path)
 );
 const actionPaths = Object.keys(sources).filter((path) =>
   /^\s*['"]use server['"]/m.test(sources[path])
@@ -88,6 +89,10 @@ const adminActionPaths = actionPaths.filter(
 );
 const adminRoutePaths = Object.keys(routes).filter(
   (path) => !publicRoutes.includes(path) && !path.startsWith(botRoutePrefix)
+);
+
+const botRoutePaths = Object.keys(routes).filter((path) =>
+  path.startsWith(botRoutePrefix)
 );
 
 const props = {
@@ -109,6 +114,11 @@ beforeEach(() => {
   touched.mockClear();
   auth.mockReset();
   auth.mockResolvedValue({ userId: null });
+  vi.stubEnv('BLOG_BOT_API_KEY', 'test-bot-key-0123456789-abcdefghijklmnop');
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 
 describe('관리자 확인', () => {
@@ -119,6 +129,7 @@ describe('관리자 확인', () => {
     );
     expect(actionPaths).toEqual(expect.arrayContaining(publicActions));
     expect(Object.keys(routes)).toEqual(expect.arrayContaining(publicRoutes));
+    expect(botRoutePaths).toContain('/src/app/api/bot/posts/route.ts');
   });
 
   it.each(pagePaths)('화면: %s', async (path) => {
@@ -161,8 +172,8 @@ describe('관리자 확인', () => {
     expect(touched).not.toHaveBeenCalled();
   });
 
-  it('관리자용 API는 401로 거절한다', async () => {
-    for (const path of adminRoutePaths) {
+  it('관리자용 API와 봇 API는 401로 거절한다', async () => {
+    for (const path of [...adminRoutePaths, ...botRoutePaths]) {
       const route = await routes[path]();
       for (const method of ['GET', 'POST', 'PUT', 'PATCH', 'DELETE']) {
         if (!route[method]) continue;
