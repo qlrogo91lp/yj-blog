@@ -7,6 +7,7 @@ import { AutoSaveProvider } from './auto-save.provider';
 vi.mock('../_services/save-post', () => ({
   savePost: vi.fn(),
 }));
+vi.mock('../_services/upload-image', () => ({ uploadImage: vi.fn() }));
 
 const intervalMs = 30000;
 

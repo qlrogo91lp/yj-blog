@@ -25,6 +25,8 @@ type SavePostInput = {
   excerpt?: string;
   metaTitle?: string;
   thumbnailUrl?: string | null;
+  /** 올렸지만 아직 본문에 넣지 않은 사진. 정리하지 않는다 */
+  unplacedPhotoUrl?: string | null;
   categoryId: number | null;
   seriesId: number | null;
   tagIds?: number[];
@@ -84,11 +86,10 @@ export async function savePost(input: SavePostInput): Promise<SavePostResult> {
       }
       const { publishedAt } = saved;
 
-      await cleanupOrphanImages(
-        input.postId,
-        content,
-        input.thumbnailUrl ?? null
-      );
+      await cleanupOrphanImages(input.postId, content, [
+        input.thumbnailUrl,
+        input.unplacedPhotoUrl,
+      ]);
 
       revalidatePostCaches();
       return { success: true, postId: input.postId, status, publishedAt };
@@ -112,11 +113,10 @@ export async function savePost(input: SavePostInput): Promise<SavePostResult> {
         tagIds
       );
 
-      await cleanupOrphanImages(
-        newPost.id,
-        content,
-        input.thumbnailUrl ?? null
-      );
+      await cleanupOrphanImages(newPost.id, content, [
+        input.thumbnailUrl,
+        input.unplacedPhotoUrl,
+      ]);
 
       revalidatePostCaches();
       return { success: true, postId: newPost.id, status, publishedAt };
@@ -169,14 +169,14 @@ async function updateLatestPost(
 }
 
 /**
- * 본문·썸네일에 더 이상 쓰이지 않는 이미지를 R2와 post_images에서 정리한다.
+ * 본문과 otherUrls(썸네일, 아직 넣지 않은 사진)에 쓰이지 않는 이미지를 R2와 post_images에서 정리한다.
  * 저장 시점에만 실행하므로 편집 중 잘라내기·Undo로 파일이 사라지지 않는다.
  * 실패는 무시한다 — 고아 파일이 남는 게 저장 실패보다 낫다.
  */
 async function cleanupOrphanImages(
   postId: number,
   content: string,
-  thumbnailUrl: string | null
+  otherUrls: (string | null | undefined)[]
 ): Promise<void> {
   // r2PublicUrl이 비어 있으면(env 미설정 등) 본문·썸네일 속 이미지가 실제로
   // 어떤 R2 key를 가리키는지 안전하게 판별할 수 없다. 이 상태로 진행하면
@@ -187,12 +187,10 @@ async function cleanupOrphanImages(
 
   try {
     const keep = extractR2Keys(content, r2PublicUrl);
-    if (
-      thumbnailUrl &&
-      r2PublicUrl &&
-      thumbnailUrl.startsWith(`${r2PublicUrl}/`)
-    ) {
-      keep.add(thumbnailUrl.slice(r2PublicUrl.length + 1));
+    for (const url of otherUrls) {
+      if (url?.startsWith(`${r2PublicUrl}/`)) {
+        keep.add(url.slice(r2PublicUrl.length + 1));
+      }
     }
 
     const rows = await db

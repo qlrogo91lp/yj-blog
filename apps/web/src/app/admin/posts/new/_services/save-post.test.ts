@@ -310,6 +310,19 @@ describe('savePost — 저장 시점 고아 이미지 정리 (cleanupOrphanImage
     expect(deleteTableArgs).not.toContain(postImages);
   });
 
+  it('올렸지만 아직 본문에 넣지 않은 사진은 삭제하지 않는다', async () => {
+    selectResult = [{ publishedAt: null }];
+    postImagesRows = [{ id: 1, key: 'images/post-42/a.png' }];
+
+    await savePost({
+      ...baseInput,
+      unplacedPhotoUrl: 'https://pub.example.com/images/post-42/a.png',
+    });
+
+    expect(deleteR2Objects).not.toHaveBeenCalled();
+    expect(deleteTableArgs).not.toContain(postImages);
+  });
+
   it('post_images row가 없으면(정리할 것이 없으면) R2·DB 삭제를 시도하지 않는다', async () => {
     postImagesRows = [];
 

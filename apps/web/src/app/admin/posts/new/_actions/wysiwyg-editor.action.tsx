@@ -19,7 +19,6 @@ import { StarterKit } from '@tiptap/starter-kit';
 import { common, createLowlight } from 'lowlight';
 import { toast } from 'sonner';
 import { useEditorContext } from '../_providers/editor.provider';
-import { uploadImage } from '../_services/upload-image';
 import { useNewPostStore } from '../_store';
 import { compressImage } from '../_utils/compress-image';
 import { Gallery, type GalleryImage } from '../_utils/gallery-extension';
@@ -33,13 +32,14 @@ const lowlight = createLowlight(common);
 
 export function WysiwygEditorAction() {
   const setContent = useNewPostStore((s) => s.setContent);
-  const setPostId = useNewPostStore((s) => s.setPostId);
+  const runEdit = useNewPostStore((s) => s.runEdit);
+  const uploadPhoto = useNewPostStore((s) => s.uploadPhoto);
   const content = useNewPostStore((s) => s.content);
   const { setEditor, setUploadFiles } = useEditorContext();
   const isInitialMount = useRef(true);
 
   const uploadAndInsert = useCallback(
-    async (editorInstance: Editor, file: File) => {
+    async (editorInstance: Editor, file: File, isCurrent: () => boolean) => {
       if (!file.type.startsWith('image/')) return false;
 
       if (file.size > 10 * 1024 * 1024) {
@@ -59,33 +59,34 @@ export function WysiwygEditorAction() {
         })
         .run();
 
-      const uploadFile = await compressImage(file);
-      const formData = new FormData();
-      formData.append('file', uploadFile);
+      const result = await uploadPhoto(
+        await compressImage(file),
+        'content',
+        isCurrent
+      );
+      if (!result) return true;
 
-      const currentPostId = useNewPostStore.getState().postId;
-      const result = await uploadImage(formData, currentPostId, 'content');
-
-      if (result.url) {
+      if ('url' in result) {
         replaceUploadingNode(editorInstance, id, {
           type: 'image',
           attrs: { src: result.url },
         });
-        if (result.postId && !currentPostId) {
-          setPostId(result.postId);
-        }
       } else {
         replaceUploadingNode(editorInstance, id, null);
-        toast.error(result.error ?? '업로드 실패');
+        toast.error(result.error);
       }
 
       return true;
     },
-    [setPostId]
+    [uploadPhoto]
   );
 
   const uploadFiles = useCallback(
-    async (editorInstance: Editor, fileList: File[]) => {
+    async (
+      editorInstance: Editor,
+      fileList: File[],
+      isCurrent: () => boolean
+    ) => {
       const images = fileList.filter((f) => f.type.startsWith('image/'));
       const withinLimit = images.filter((f) => f.size <= 10 * 1024 * 1024);
       const rejected = images.length - withinLimit.length;
@@ -94,7 +95,7 @@ export function WysiwygEditorAction() {
       }
       if (withinLimit.length === 0) return true;
       if (withinLimit.length === 1) {
-        await uploadAndInsert(editorInstance, withinLimit[0]);
+        await uploadAndInsert(editorInstance, withinLimit[0], isCurrent);
         return true;
       }
 
@@ -116,11 +117,9 @@ export function WysiwygEditorAction() {
       for (const file of withinLimit) {
         const uploadFile = await compressImage(file);
         const size = await readImageSize(uploadFile);
-        const formData = new FormData();
-        formData.append('file', uploadFile);
-        const currentPostId = useNewPostStore.getState().postId;
-        const result = await uploadImage(formData, currentPostId, 'content');
-        if (result.url) {
+        const result = await uploadPhoto(uploadFile, 'content', isCurrent);
+        if (!result) return true;
+        if ('url' in result) {
           uploaded.push({
             src: result.url,
             alt: '',
@@ -128,7 +127,6 @@ export function WysiwygEditorAction() {
             width: size.width,
             height: size.height,
           });
-          if (result.postId && !currentPostId) setPostId(result.postId);
         } else {
           failed += 1;
         }
@@ -147,7 +145,18 @@ export function WysiwygEditorAction() {
       if (failed > 0) toast.error(`${failed}장 업로드에 실패했습니다`);
       return true;
     },
-    [uploadAndInsert, setPostId]
+    [uploadAndInsert, uploadPhoto]
+  );
+
+  // 사진이 본문에 들어갈 때까지 하나의 작업으로 묶는다 — 그 사이에 저장하면 자리 표시만 저장되고,
+  // 올린 사진은 안 쓰는 사진으로 지워진다
+  const startUpload = useCallback(
+    (editorInstance: Editor, files: File[]) => {
+      void runEdit((isCurrent) =>
+        uploadFiles(editorInstance, files, isCurrent)
+      );
+    },
+    [runEdit, uploadFiles]
   );
 
   const editor = useEditor({
@@ -192,7 +201,7 @@ export function WysiwygEditorAction() {
         const files = Array.from(event.dataTransfer.files);
         if (!files.some((f) => f.type.startsWith('image/'))) return false;
         event.preventDefault();
-        if (editor) uploadFiles(editor, files);
+        if (editor) startUpload(editor, files);
         return true;
       },
       handlePaste: (_view, event) => {
@@ -201,7 +210,7 @@ export function WysiwygEditorAction() {
         const files = Array.from(fileList);
         if (!files.some((f) => f.type.startsWith('image/'))) return false;
         event.preventDefault();
-        if (editor) uploadFiles(editor, files);
+        if (editor) startUpload(editor, files);
         return true;
       },
     },
@@ -214,13 +223,13 @@ export function WysiwygEditorAction() {
   useEffect(() => {
     setEditor(editor);
     setUploadFiles(
-      editor ? (files: File[]) => void uploadFiles(editor, files) : null
+      editor ? (files: File[]) => startUpload(editor, files) : null
     );
     return () => {
       setEditor(null);
       setUploadFiles(null);
     };
-  }, [editor, setEditor, setUploadFiles, uploadFiles]);
+  }, [editor, setEditor, setUploadFiles, startUpload]);
 
   // content가 외부에서 변경되었을 때 (수정 페이지 초기화, 모드 전환 등) 에디터 내용 동기화.
   // emitUpdate: false — onUpdate를 타지 않게 해서 초기화가 dirty(changeCount)를 올리지 않도록 한다.

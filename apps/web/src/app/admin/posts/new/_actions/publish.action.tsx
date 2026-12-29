@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { PublishConfirmDialog } from '../_components/publish-confirm-dialog';
-import { useNewPostStore } from '../_store';
+import { selectHasUnsaved, useNewPostStore } from '../_store';
 
 export function PublishAction() {
   const router = useRouter();
@@ -21,11 +21,19 @@ export function PublishAction() {
 
   const publish = async () => {
     const result = await submitPost('published');
-    if (result.success) {
-      router.push(`/posts/${result.slug}`);
-    } else {
+    if (!result.success) {
       toast.error(result.error);
+      return;
     }
+    // 기다리는 사이 다른 글을 열었으면 그 화면에서 끌어내지 않는다
+    if (!result.isCurrent) return;
+    if (selectHasUnsaved(useNewPostStore.getState())) {
+      toast.warning(
+        '저장하는 동안 고친 내용이 남아 있어 글 화면으로 옮기지 않았습니다'
+      );
+      return;
+    }
+    router.push(`/posts/${result.slug}`);
   };
 
   const handleConfirm = async () => {

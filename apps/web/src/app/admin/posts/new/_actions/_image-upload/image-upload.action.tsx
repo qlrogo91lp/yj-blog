@@ -14,7 +14,6 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { uploadImage } from '../../_services/upload-image';
 import { useNewPostStore } from '../../_store';
 import { compressImage } from '../../_utils/compress-image';
 
@@ -27,36 +26,37 @@ type Props = {
 export function ImageUploadDialogAction({ editor, open, onOpenChange }: Props) {
   const [url, setUrl] = useState('');
   const [isUploading, setIsUploading] = useState(false);
-  const postId = useNewPostStore((s) => s.postId);
-  const setPostId = useNewPostStore((s) => s.setPostId);
+  const runEdit = useNewPostStore((s) => s.runEdit);
+  const uploadPhoto = useNewPostStore((s) => s.uploadPhoto);
+  const setUnplacedPhotoUrl = useNewPostStore((s) => s.setUnplacedPhotoUrl);
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     setIsUploading(true);
-    try {
-      const formData = new FormData();
-      formData.append('file', await compressImage(file));
-      const result = await uploadImage(formData, postId, 'content');
-      if (result.url) {
+    await runEdit(async (isCurrent) => {
+      const result = await uploadPhoto(
+        await compressImage(file),
+        'content',
+        isCurrent
+      );
+      if (!result) return;
+      if ('url' in result) {
         setUrl(result.url);
-        if (result.postId && !postId) {
-          setPostId(result.postId);
-        }
-      } else if (result.error) {
+        // "삽입"을 누르기 전에 저장돼도 이 사진이 정리되지 않게 한다
+        setUnplacedPhotoUrl(result.url);
+      } else {
         toast.error(result.error);
       }
-    } catch {
-      toast.error('업로드에 실패했습니다');
-    } finally {
-      setIsUploading(false);
-    }
+    });
+    setIsUploading(false);
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!editor || !url) return;
     editor.chain().focus().setImage({ src: url }).run();
+    setUnplacedPhotoUrl(null);
     setUrl('');
     onOpenChange(false);
   };
