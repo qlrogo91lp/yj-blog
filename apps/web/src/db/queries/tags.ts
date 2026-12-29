@@ -9,31 +9,56 @@ import {
   notExists,
   sql,
 } from 'drizzle-orm';
+import { union } from 'drizzle-orm/pg-core';
 import { createHash } from 'node:crypto';
 import { db } from '@/db';
 import { CACHE_TAGS } from '@/db/cache-tags';
-import { categories, postTags, posts, tags } from '@/db/schema';
+import {
+  categories,
+  postTags,
+  postTranslationTags,
+  postTranslations,
+  posts,
+  tags,
+} from '@/db/schema';
 import { generateSlug } from '@/lib/slugify';
 import type { PostWithCategory, TagSummary } from '@/types';
 import { postCategoryColumns } from './categories';
 import type { PostTagSelection } from './post-with-tags';
 
 /**
- * 관리자용 전체 태그 목록. 글이 없는 태그도 나오고 글 수에 초안을 포함한다.
- * 공개 화면에서는 selectPublishedTags를 쓴다.
+ * 관리자용 전체 태그 목록. 글이 없는 태그도 나오고 글 수에 초안과 영어판을 포함한다.
+ * 두 언어판에 모두 붙은 글은 한 번만 센다. 공개 화면에서는 selectPublishedTags를 쓴다.
  */
 export const getAllTags = unstable_cache(
   async () => {
+    // 태그와 그 태그를 쓰는 글. 두 언어판에 모두 붙어도 한 줄이다
+    const taggedPosts = union(
+      db
+        .select({ tagId: postTags.tagId, postId: postTags.postId })
+        .from(postTags),
+      db
+        .select({
+          tagId: postTranslationTags.tagId,
+          postId: postTranslations.postId,
+        })
+        .from(postTranslationTags)
+        .innerJoin(
+          postTranslations,
+          eq(postTranslationTags.translationId, postTranslations.id)
+        )
+    ).as('tagged_posts');
+
     const result = await db
       .select({
         id: tags.id,
         name: tags.name,
         slug: tags.slug,
         createdAt: tags.createdAt,
-        postCount: count(postTags.postId),
+        postCount: count(taggedPosts.postId),
       })
       .from(tags)
-      .leftJoin(postTags, eq(tags.id, postTags.tagId))
+      .leftJoin(taggedPosts, eq(tags.id, taggedPosts.tagId))
       .groupBy(tags.id)
       .orderBy(tags.name);
 
@@ -257,24 +282,32 @@ export async function selectPostTagSelection(
 }
 
 /**
- * 태그 삭제 (post_tags cascade 삭제됨)
+ * 태그 삭제 (두 언어판의 태그 연결도 cascade 삭제됨)
  */
 export async function deleteTag(id: number): Promise<void> {
   await db.delete(tags).where(eq(tags.id, id));
 }
 
 /**
- * 어떤 글에도 붙어 있지 않은 태그를 일괄 삭제한다.
+ * 어떤 글의 어떤 언어판에도 붙어 있지 않은 태그를 일괄 삭제한다.
  */
 export async function deleteUnusedTags(): Promise<{ id: number }[]> {
   return db
     .delete(tags)
     .where(
-      notExists(
-        db
-          .select({ postId: postTags.postId })
-          .from(postTags)
-          .where(eq(postTags.tagId, tags.id))
+      and(
+        notExists(
+          db
+            .select({ postId: postTags.postId })
+            .from(postTags)
+            .where(eq(postTags.tagId, tags.id))
+        ),
+        notExists(
+          db
+            .select({ translationId: postTranslationTags.translationId })
+            .from(postTranslationTags)
+            .where(eq(postTranslationTags.tagId, tags.id))
+        )
       )
     )
     .returning({ id: tags.id });
