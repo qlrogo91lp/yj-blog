@@ -5,6 +5,9 @@ import type { categories } from '@/db/schema';
 // DB row 타입 (Drizzle 추론)
 export type Category = InferSelectModel<typeof categories>;
 
+/** 한국어 글에 함께 담는 카테고리. 영어 이름은 영어 글을 읽을 때만 쓴다 */
+export type PostCategory = Omit<Category, 'nameEn'>;
+
 // 카테고리 생성/수정 폼 스키마
 export const categoryFormSchema = z.object({
   name: z

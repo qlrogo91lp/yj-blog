@@ -17,6 +17,7 @@ describe('buildArticleJsonLd', () => {
       post: basePost,
       blogName: 'YJlogs',
       baseUrl: 'https://yjlogs.com',
+      locale: 'ko',
     });
     expect(json['@context']).toBe('https://schema.org');
     expect(json['@type']).toBe('BlogPosting');
@@ -33,6 +34,7 @@ describe('buildArticleJsonLd', () => {
       post: basePost,
       blogName: 'YJlogs',
       baseUrl: 'https://yjlogs.com',
+      locale: 'ko',
     });
     expect(json.image).toBe('https://yjlogs.com/og-default.png');
   });
@@ -42,6 +44,7 @@ describe('buildArticleJsonLd', () => {
       post: { ...basePost, thumbnailUrl: 'https://r2/thumb.png' },
       blogName: 'YJlogs',
       baseUrl: 'https://yjlogs.com',
+      locale: 'ko',
     });
     expect(json.image).toBe('https://r2/thumb.png');
   });
@@ -51,9 +54,30 @@ describe('buildArticleJsonLd', () => {
       post: { ...basePost, metaTitle: 'SEO 제목', excerpt: '요약' },
       blogName: 'YJlogs',
       baseUrl: 'https://yjlogs.com',
+      locale: 'ko',
     });
     expect(json.headline).toBe('SEO 제목');
     expect(json.description).toBe('요약');
+  });
+
+  it('주소와 언어가 언어판의 값이다', () => {
+    const build = (locale: 'ko' | 'en') =>
+      buildArticleJsonLd({
+        post: basePost,
+        blogName: 'YJlogs',
+        baseUrl: 'https://yjlogs.com',
+        locale,
+      });
+
+    expect(build('ko')).toMatchObject({
+      url: 'https://yjlogs.com/posts/test-post',
+      inLanguage: 'ko',
+    });
+    expect(build('en')).toMatchObject({
+      url: 'https://yjlogs.com/en/posts/test-post',
+      mainEntityOfPage: 'https://yjlogs.com/en/posts/test-post',
+      inLanguage: 'en',
+    });
   });
 
   it('author와 publisher에 blogName을 사용한다', () => {
@@ -61,6 +85,7 @@ describe('buildArticleJsonLd', () => {
       post: basePost,
       blogName: 'YJlogs',
       baseUrl: 'https://yjlogs.com',
+      locale: 'ko',
     });
     expect(json.author).toEqual({ '@type': 'Person', name: 'YJlogs' });
     expect(json.publisher).toEqual({

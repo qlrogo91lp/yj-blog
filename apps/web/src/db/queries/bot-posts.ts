@@ -4,6 +4,7 @@ import {
   categories,
   postImages,
   postTags,
+  postTranslations,
   posts,
   series,
   tags,
@@ -42,7 +43,18 @@ const summaryColumns = {
   createdAt: posts.createdAt,
   updatedAt: posts.updatedAt,
   version: postVersion.as('version'),
+  english: { status: postTranslations.status },
 };
+
+const joinEnglish = and(
+  eq(postTranslations.postId, posts.id),
+  eq(postTranslations.locale, 'en')
+);
+
+/** 영어판이 있는지와 그 상태. 없으면 `{ en: null }`이다. */
+function toBotPost<T extends { english: unknown }>({ english, ...post }: T) {
+  return { ...post, translations: { en: english } };
+}
 
 /**
  * 봇용 글 목록 (초안 포함, 최근 수정 순, 본문 제외). 캐시를 쓰지 않는다.
@@ -62,6 +74,7 @@ export async function selectBotPosts({
     db
       .select(summaryColumns)
       .from(posts)
+      .leftJoin(postTranslations, joinEnglish)
       .where(where)
       .orderBy(desc(posts.updatedAt), desc(posts.id))
       .limit(limit)
@@ -69,7 +82,7 @@ export async function selectBotPosts({
     db.select({ total: count() }).from(posts).where(where),
   ]);
 
-  return { items, total, page, limit };
+  return { items: items.map(toBotPost), total, page, limit };
 }
 
 /**
@@ -102,23 +115,25 @@ export async function selectBotPostById(id: number) {
     .from(posts)
     .leftJoin(categories, eq(posts.categoryId, categories.id))
     .leftJoin(series, eq(posts.seriesId, series.id))
+    .leftJoin(postTranslations, joinEnglish)
     .where(eq(posts.id, id))
     .limit(1);
 
-  return post ?? null;
+  return post ? toBotPost(post) : null;
 }
 
 const tagRaceConstraints = [
   'tags_name_unique',
   'tags_slug_unique',
   'post_tags_tag_id_tags_id_fk',
+  'post_translation_tags_tag_id_tags_id_fk',
 ];
 
 /**
  * 태그 이름을 번호로 바꿔 저장한다. 그 사이 같은 태그가 만들어지거나 지워지면
  * 저장 문장이 통째로 실패하므로 태그를 다시 읽고 시도한다.
  */
-async function saveWithTagNames<T>(
+export async function saveWithTagNames<T>(
   names: string[],
   save: (selection: PostTagSelection) => Promise<T>
 ): Promise<T> {

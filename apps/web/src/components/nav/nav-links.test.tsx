@@ -1,6 +1,6 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NavLinks } from './nav-links';
 
 vi.mock('next/link', () => ({
@@ -19,11 +19,24 @@ vi.mock('next/link', () => ({
   ),
 }));
 
+const pathname = vi.hoisted(() => ({ current: '/posts' }));
+
 vi.mock('next/navigation', () => ({
-  usePathname: () => '/posts',
+  usePathname: () => pathname.current,
 }));
 
 describe('NavLinks', () => {
+  beforeEach(() => {
+    pathname.current = '/posts';
+  });
+
+  it('영어 글(/en/posts/…)에서도 Blog 링크가 켜진다', () => {
+    pathname.current = '/en/posts/seiko-sne597';
+    render(<NavLinks />);
+    const activeLink = screen.getByRole('link', { name: 'Blog' });
+    expect(activeLink.querySelector('.bg-white\\/15')).toBeInTheDocument();
+  });
+
   it('Home·Blog·Series·Tags·Apps 링크를 렌더하고 플레이그라운드는 없다', () => {
     render(<NavLinks />);
     expect(screen.getByRole('link', { name: 'Home' })).toHaveAttribute(

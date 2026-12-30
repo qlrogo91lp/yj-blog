@@ -46,13 +46,26 @@ const tagNames = z
   )
   .max(20, '태그는 20개까지 붙일 수 있습니다');
 
-const optionalFields = {
+/** 언어판마다 따로 쓰는 선택 항목 */
+const optionalLocaleFields = {
   excerpt: excerpt.nullable().transform(emptyToNull),
   metaTitle: metaTitle.nullable().transform(emptyToNull),
+  tags: tagNames.optional(),
+};
+
+const optionalFields = {
+  ...optionalLocaleFields,
   thumbnailUrl: thumbnailUrl.optional(),
   categoryId: categoryId.optional(),
   seriesId: seriesId.optional(),
-  tags: tagNames.optional(),
+};
+
+const version = z.string().min(1, '읽을 때 받은 version이 필요합니다');
+
+const isContentPaired = (data: { content?: string; contentFormat?: string }) =>
+  (data.content === undefined) === (data.contentFormat === undefined);
+const contentPairError = {
+  message: 'content와 contentFormat은 함께 보내야 합니다',
 };
 
 /** status는 받지 않는다. 보내도 버려지고 항상 초안으로 저장된다. */
@@ -66,18 +79,35 @@ export const botDraftCreateSchema = z.object({
 
 export const botDraftUpdateSchema = z
   .object({
-    version: z.string().min(1, '읽을 때 받은 version이 필요합니다'),
+    version,
     title: trimmedTitle.optional(),
     slug: slug.optional(),
     content: content.optional(),
     contentFormat: contentFormat.optional(),
     ...optionalFields,
   })
-  .refine(
-    (data) =>
-      (data.content === undefined) === (data.contentFormat === undefined),
-    { message: 'content와 contentFormat은 함께 보내야 합니다' }
-  );
+  .refine(isContentPaired, contentPairError);
+
+/**
+ * 영어판. slug, 썸네일, 카테고리, 시리즈는 한국어판과 함께 쓰므로 받지 않는다.
+ * status와 마찬가지로 보내도 버려진다.
+ */
+export const botTranslationCreateSchema = z.object({
+  title: trimmedTitle,
+  content,
+  contentFormat,
+  ...optionalLocaleFields,
+});
+
+export const botTranslationUpdateSchema = z
+  .object({
+    version,
+    title: trimmedTitle.optional(),
+    content: content.optional(),
+    contentFormat: contentFormat.optional(),
+    ...optionalLocaleFields,
+  })
+  .refine(isContentPaired, contentPairError);
 
 export const botPostListQuerySchema = z.object({
   status: z.enum(['draft', 'published']).optional(),

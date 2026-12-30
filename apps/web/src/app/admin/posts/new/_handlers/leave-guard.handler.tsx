@@ -134,7 +134,10 @@ export function LeaveGuardHandler() {
 
   const handleConfirm = () => {
     setIsOpen(false);
-    leaveRef.current();
+    // 창이 닫히는 동안 한 번 더 눌러도 두 번 옮기지 않는다
+    const leave = leaveRef.current;
+    leaveRef.current = () => {};
+    leave();
   };
 
   const handleCloseAutoFocus = (event: Event) => {

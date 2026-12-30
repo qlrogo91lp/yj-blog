@@ -2,6 +2,7 @@ export type {
   Category,
   CategoryWithCount,
   CategoryFormValues,
+  PostCategory,
 } from './category';
 export { categoryFormSchema } from './category';
 
@@ -25,8 +26,8 @@ export type {
   AdminReplyFormValues,
 } from './comment';
 export {
-  commentFormSchema,
-  commentPasswordSchema,
+  createCommentFormSchema,
+  createCommentPasswordSchema,
   adminReplyFormSchema,
 } from './comment';
 

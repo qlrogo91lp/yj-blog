@@ -14,7 +14,9 @@ const links = [
 ];
 
 function isLinkActive(pathname: string, href: string) {
-  return href === '/' ? pathname === '/' : pathname.startsWith(href);
+  if (href === '/') return pathname === '/';
+  // 영어 글(/en/posts/…)도 Blog에 든다
+  return pathname.replace(/^\/en(?=\/)/, '').startsWith(href);
 }
 
 type Props = {

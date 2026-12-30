@@ -12,24 +12,35 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { type CommentPasswordValues, commentPasswordSchema } from '@/types';
+import type { PostLocale } from '@/lib/post-locale';
+import {
+  type CommentPasswordValues,
+  createCommentPasswordSchema,
+} from '@/types';
 import { removeComment } from '../_services/remove-comment';
+import { postCopy } from '../_utils/post-copy';
 
 type Props = {
   commentId: number;
   postSlug: string;
+  locale: PostLocale;
 };
 
-export function DeleteCommentDialogAction({ commentId, postSlug }: Props) {
+export function DeleteCommentDialogAction({
+  commentId,
+  postSlug,
+  locale,
+}: Props) {
+  const copy = postCopy[locale];
   const [isOpen, setIsOpen] = useState(false);
 
   const form = useForm<CommentPasswordValues>({
-    resolver: zodResolver(commentPasswordSchema),
+    resolver: zodResolver(createCommentPasswordSchema(locale)),
     defaultValues: { password: '' },
   });
 
   const onDelete = async (data: CommentPasswordValues) => {
-    const result = await removeComment(commentId, postSlug, data);
+    const result = await removeComment(commentId, postSlug, data, locale);
     if (result.success) {
       setIsOpen(false);
       form.reset();
@@ -46,17 +57,18 @@ export function DeleteCommentDialogAction({ commentId, postSlug }: Props) {
           size="sm"
           className="text-xs h-7 px-2 text-destructive"
         >
-          삭제
+          {copy.delete}
         </Button>
       </DialogTrigger>
-      <DialogContent>
+      {/* 대화 상자는 글 영역 밖(body)에 그려지므로 언어를 따로 알린다 */}
+      <DialogContent lang={locale}>
         <DialogHeader>
-          <DialogTitle>댓글 삭제</DialogTitle>
+          <DialogTitle>{copy.deleteComment}</DialogTitle>
         </DialogHeader>
         <form onSubmit={form.handleSubmit(onDelete)} className="grid gap-4">
           <Input
             type="password"
-            placeholder="댓글 작성 시 입력한 비밀번호"
+            placeholder={copy.deletePasswordPlaceholder}
             {...form.register('password')}
           />
           {form.formState.errors.password && (
@@ -69,7 +81,7 @@ export function DeleteCommentDialogAction({ commentId, postSlug }: Props) {
             variant="destructive"
             disabled={form.formState.isSubmitting}
           >
-            {form.formState.isSubmitting ? '삭제 중...' : '삭제'}
+            {form.formState.isSubmitting ? copy.deleting : copy.delete}
           </Button>
         </form>
       </DialogContent>

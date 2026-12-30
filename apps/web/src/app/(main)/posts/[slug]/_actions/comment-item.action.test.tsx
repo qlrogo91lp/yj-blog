@@ -35,6 +35,7 @@ describe('CommentItemAction', () => {
       <CommentItemAction
         comment={makeComment({ isAuthor: true })}
         postSlug="my-post"
+        locale="ko"
       />
     );
     expect(screen.getByText('작성자')).toBeInTheDocument();
@@ -45,6 +46,7 @@ describe('CommentItemAction', () => {
       <CommentItemAction
         comment={makeComment({ isAuthor: false })}
         postSlug="my-post"
+        locale="ko"
       />
     );
     expect(screen.queryByText('작성자')).not.toBeInTheDocument();

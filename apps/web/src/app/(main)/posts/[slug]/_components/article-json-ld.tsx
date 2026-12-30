@@ -1,4 +1,5 @@
 import { serializeJsonLd } from '@/lib/json-ld';
+import type { PostLocale } from '@/lib/post-locale';
 import { buildArticleJsonLd } from '../_utils/build-article-json-ld';
 
 type Props = {
@@ -13,10 +14,11 @@ type Props = {
   };
   blogName: string;
   baseUrl: string;
+  locale: PostLocale;
 };
 
-export function ArticleJsonLd({ post, blogName, baseUrl }: Props) {
-  const json = buildArticleJsonLd({ post, blogName, baseUrl });
+export function ArticleJsonLd({ post, blogName, baseUrl, locale }: Props) {
+  const json = buildArticleJsonLd({ post, blogName, baseUrl, locale });
 
   return (
     <script

@@ -1,5 +1,6 @@
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { CACHE_TAGS } from '@/db/cache-tags';
+import { getPostPath } from '@/lib/post-locale';
 
 /**
  * 글이 저장·발행·되돌리기·삭제된 뒤 글에서 파생된 캐시를 모두 무효화한다.
@@ -12,4 +13,16 @@ export function revalidatePostCaches(): void {
   revalidateTag(CACHE_TAGS.series, { expire: 0 });
   revalidateTag(CACHE_TAGS.tags, { expire: 0 });
   revalidatePath('/admin/posts');
+}
+
+/**
+ * 글 하나에 댓글이 달리거나 지워진 뒤 두 언어판의 글 화면을 갱신한다.
+ *
+ * selectCommentsByPostId가 unstable_cache로 감싸져 있어 revalidatePath만으로는
+ * 캐시 엔트리가 무효화되지 않는다. 태그 무효화가 반드시 함께 필요하다.
+ */
+export function revalidatePostComments(postSlug: string): void {
+  revalidateTag(CACHE_TAGS.comments, { expire: 0 });
+  revalidatePath(getPostPath(postSlug, 'ko'));
+  revalidatePath(getPostPath(postSlug, 'en'));
 }
