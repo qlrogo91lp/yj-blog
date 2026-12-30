@@ -1,9 +1,8 @@
 'use server';
 
-import { revalidatePath, revalidateTag } from 'next/cache';
-import { CACHE_TAGS } from '@/db/cache-tags';
 import { insertCategory } from '@/db/queries/categories';
 import { isAdmin } from '@/lib/admin-auth';
+import { revalidateCategoryCaches } from '@/lib/revalidate-posts';
 import { categoryFormSchema } from '@/types/category';
 
 type Result = { success: true } | { success: false; error: string };
@@ -20,8 +19,7 @@ export async function addCategory(formData: unknown): Promise<Result> {
 
   try {
     await insertCategory(parsed.data);
-    revalidateTag(CACHE_TAGS.categories, 'max');
-    revalidatePath('/admin/categories');
+    revalidateCategoryCaches();
     return { success: true };
   } catch (error) {
     if (error instanceof Error && error.message.includes('unique')) {

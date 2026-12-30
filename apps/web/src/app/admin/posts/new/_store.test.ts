@@ -498,26 +498,40 @@ describe('useNewPostStore submitPost 자동 slug', () => {
   );
 
   // 시각으로 만든 slug는 post- 뒤에 13자리가 붙는다
-  it('발행이 거절되면 시각으로 만든 slug를 남긴다', async () => {
-    vi.setSystemTime(1_800_000_000_000);
+  it.each(['save', 'publish'] as const)(
+    '%s가 거절되면 시각으로 만든 slug를 남겨 글이 하나 더 생기지 않는다',
+    async (intent) => {
+      vi.setSystemTime(1_800_000_000_000);
+      vi.mocked(savePost).mockResolvedValue(rejected);
+      await useNewPostStore.getState().submitPost(intent);
+      advance();
+      await useNewPostStore.getState().submitPost(intent);
+
+      expect(sentSlugs()).toEqual(['post-1800000000000', 'post-1800000000000']);
+    }
+  );
+
+  it('발행이 거절돼도 영어 제목으로 만든 slug는 비운다', async () => {
+    useNewPostStore.getState().setTitle('first title');
     vi.mocked(savePost).mockResolvedValue(rejected);
     await useNewPostStore.getState().submitPost('publish');
-    advance();
-    await useNewPostStore.getState().submitPost('publish');
-
-    expect(sentSlugs()).toEqual(['post-1800000000000', 'post-1800000000000']);
-  });
-
-  it.each([
-    ['임시저장이 거절되면 시각으로 만든 slug도', 'save', '한글 제목'],
-    ['발행이 거절돼도 영어 제목으로 만든 slug는', 'publish', 'first title'],
-  ] as const)('%s 비운다', async (_, intent, title) => {
-    vi.setSystemTime(1_800_000_000_000);
-    useNewPostStore.getState().setTitle(title);
-    vi.mocked(savePost).mockResolvedValue(rejected);
-    await useNewPostStore.getState().submitPost(intent);
 
     expect(useNewPostStore.getState().slug).toBe('');
+  });
+
+  it('실패한 까닭을 남기고, 다음 저장을 시작하면 지운다', async () => {
+    vi.mocked(savePost).mockResolvedValueOnce(rejected);
+    await save();
+    expect(store().saveError).toBe('저장에 실패했습니다');
+
+    vi.mocked(savePost).mockRejectedValueOnce(lost);
+    const saving = save();
+    expect(store().saveError).toBeNull();
+    await saving;
+    expect(store().saveError).toMatch(/응답을 받지 못했습니다/);
+
+    store().reset();
+    expect(store().saveError).toBeNull();
   });
 
   it('요청 중에 slug를 직접 고치면 서버가 거절해도 그 값을 지킨다', async () => {
@@ -891,14 +905,5 @@ describe('useNewPostStore 사진·태그와 저장이 겹칠 때', () => {
     edit.resolve();
     await running;
     expect(selectHasUnsaved(store())).toBe(false);
-  });
-
-  it('본문에 아직 넣지 않은 사진을 저장할 때 함께 알린다', async () => {
-    store().setUnplacedPhotoUrl('https://pub.example.com/b.png');
-    await store().submitPost('save');
-
-    expect(vi.mocked(savePost).mock.calls[0][0].unplacedPhotoUrl).toBe(
-      'https://pub.example.com/b.png'
-    );
   });
 });

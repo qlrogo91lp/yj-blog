@@ -34,6 +34,14 @@ describe('CategoryCard', () => {
     expect(screen.queryByText(/제품 리뷰/)).not.toBeInTheDocument();
   });
 
+  it('영어 이름이 있을 때만 한국어 이름 옆에 보여준다', () => {
+    const { rerender } = render(<CategoryCard category={category} />);
+    expect(screen.queryByText('Reviews')).not.toBeInTheDocument();
+
+    rerender(<CategoryCard category={{ ...category, nameEn: 'Reviews' }} />);
+    expect(screen.getByText('Reviews')).toBeInTheDocument();
+  });
+
   it('수정·삭제 액션을 렌더한다', () => {
     render(<CategoryCard category={category} />);
     expect(screen.getByTestId('category-actions')).toBeInTheDocument();

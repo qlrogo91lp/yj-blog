@@ -30,6 +30,8 @@ export type CommentWithReplies = CommentView & {
 export type AdminCommentThread = CommentView & {
   postTitle: string;
   postSlug: string;
+  /** 글 링크가 가리킬 언어판. 영어판만 공개된 글이면 'en' */
+  postLocale: PostLocale;
   replies: CommentView[];
 };
 

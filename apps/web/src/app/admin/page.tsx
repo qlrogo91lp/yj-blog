@@ -19,6 +19,7 @@ import { AdminPageHeader } from './_components/admin-page-header';
 import { DashboardRankList } from './_components/dashboard-rank-list';
 import { DashboardStatPanel } from './_components/dashboard-stat-panel';
 import { DraftQueueWidget } from './_components/draft-queue-widget';
+import { EnglishBadge } from './_components/english-badge';
 import { PendingCommentsWidget } from './_components/pending-comments-widget';
 import { PeriodFilterAction } from './statistics/_actions/period-filter.action';
 
@@ -99,10 +100,11 @@ export default async function AdminDashboardPage({ searchParams }: Props) {
               title="인기 글"
               moreHref="/admin/statistics"
               items={popularPosts.map((post) => ({
-                id: String(post.id),
+                id: `${post.locale}-${post.id}`,
                 label: post.title || '(제목 없음)',
                 value: post.views,
                 href: `/admin/statistics/posts/${post.id}`,
+                badge: post.locale === 'en' && <EnglishBadge />,
               }))}
             />
             <DashboardRankList

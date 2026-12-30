@@ -11,13 +11,15 @@ vi.mock('next/link', () => ({
     href,
     children,
     className,
+    prefetch,
     ...rest
   }: {
     href: string;
     children: ReactNode;
     className?: string;
+    prefetch?: boolean;
   } & Record<string, unknown>) => (
-    <a href={href} className={className} {...rest}>
+    <a href={href} className={className} data-prefetch={prefetch} {...rest}>
       {children}
     </a>
   ),
@@ -65,6 +67,18 @@ describe('AdminSidebarAction', () => {
     expect(screen.getByRole('link', { name: /블로그 보기/ })).toHaveAttribute(
       'href',
       '/'
+    );
+  });
+
+  it('블로그 화면만 미리 읽지 않는다', () => {
+    renderSidebar();
+
+    expect(screen.getByRole('link', { name: /블로그 보기/ })).toHaveAttribute(
+      'data-prefetch',
+      'false'
+    );
+    expect(screen.getByRole('link', { name: '글 관리' })).not.toHaveAttribute(
+      'data-prefetch'
     );
   });
 

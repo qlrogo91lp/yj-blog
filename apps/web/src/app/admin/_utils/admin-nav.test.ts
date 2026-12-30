@@ -99,6 +99,7 @@ describe('isEditorPath', () => {
 
   it('글 수정 경로를 에디터 경로로 판정한다', () => {
     expect(isEditorPath('/admin/posts/12/edit')).toBe(true);
+    expect(isEditorPath('/admin/posts/12/edit/en')).toBe(true);
   });
 
   it('그 외 경로는 에디터 경로가 아니다', () => {

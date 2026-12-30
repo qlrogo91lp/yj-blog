@@ -2,6 +2,7 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { type AdminReplyFormValues, adminReplyFormSchema } from '@/types';
@@ -28,6 +29,9 @@ export function CommentReplyFormAction({
   const onSubmit = async (data: AdminReplyFormValues) => {
     const result = await addAdminReply(postId, postSlug, parentId, data);
     if (result.success) {
+      if (result.isMailSkipped) {
+        toast.info('비공개 글이라 메일은 보내지 않았습니다');
+      }
       form.reset();
       onSuccess();
     } else {

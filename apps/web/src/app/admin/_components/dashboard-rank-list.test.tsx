@@ -33,6 +33,20 @@ describe('DashboardRankList', () => {
     expect(screen.getByText('1,204')).toBeInTheDocument();
   });
 
+  it('표시를 단 항목은 이름 앞에 보여준다', () => {
+    render(
+      <DashboardRankList
+        title="인기 글"
+        items={[items[0], { ...items[1], badge: <b>영어</b> }]}
+        moreHref="/admin/statistics"
+      />
+    );
+    expect(screen.getAllByRole('listitem')[0]).not.toHaveTextContent('영어');
+    expect(screen.getAllByRole('listitem')[1]).toHaveTextContent(
+      '영어Next.js 15'
+    );
+  });
+
   it('더보기 링크를 렌더한다', () => {
     render(
       <DashboardRankList

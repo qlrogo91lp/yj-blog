@@ -2,6 +2,7 @@ import { desc, eq, sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { addAdminReply } from '@/app/admin/comments/_services/add-admin-reply';
 import { db } from '@/db';
+import * as translationQueries from '@/db/queries/post-translations';
 import { comments, postTranslations, posts } from '@/db/schema';
 import { sendCommentNotification } from '@/lib/discord';
 import type { PostLocale } from '@/lib/post-locale';
@@ -145,7 +146,7 @@ describe('알림에 쓰는 언어판', () => {
         await setStatus(korean, english);
         await db.update(comments).set({ locale: commentLocale });
 
-        expect(await addReply()).toEqual({ success: true });
+        expect(await addReply()).toMatchObject({ success: true });
 
         expect(send).toHaveBeenCalledOnce();
         const mail = send.mock.lastCall![0];
@@ -176,8 +177,35 @@ describe('알림에 쓰는 언어판', () => {
 
   it('두 언어판이 모두 비공개여도 관리자 답글은 저장한다', async () => {
     await setStatus('draft', 'draft');
-    expect(await replies['관리자 답글']()).toEqual({ success: true });
+    expect(await replies['관리자 답글']()).toEqual({
+      success: true,
+      isMailSkipped: true,
+    });
     expect(await db.$count(comments)).toBe(2);
+  });
+
+  it('메일을 보냈거나 댓글 쓴 사람이 주소를 남기지 않았으면 보내지 않았다고 알리지 않는다', async () => {
+    const sent = { success: true, isMailSkipped: false };
+    expect(await replies['관리자 답글']()).toEqual(sent);
+
+    await setStatus('draft', 'draft');
+    await db.update(comments).set({ email: null });
+    expect(await replies['관리자 답글']()).toEqual(sent);
+  });
+
+  it('방문자 답글을 저장하는 사이 글이 비공개가 되면 메일 없이 성공한다', async () => {
+    const publicPost = await translationQueries.selectPublicPost(postId);
+    const select = vi
+      .spyOn(translationQueries, 'selectPublicPost')
+      .mockResolvedValueOnce(publicPost)
+      .mockResolvedValueOnce(null);
+
+    expect(await replies['한국어 글에서 쓴 방문자 답글']()).toEqual({
+      success: true,
+    });
+    expect(select).toHaveBeenCalledTimes(2);
+    expect(send).not.toHaveBeenCalled();
+    select.mockRestore();
   });
 
   it.each([

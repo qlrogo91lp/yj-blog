@@ -1,28 +1,49 @@
 import { subDays } from 'date-fns';
 import { and, count, desc, eq, gte, isNotNull, sql } from 'drizzle-orm';
+import { unionAll } from 'drizzle-orm/pg-core';
 import {
   extractHostname,
   isDevTraffic,
   resolveReferrerGroup,
 } from '@/app/admin/_utils/referrer-group';
 import { db } from '@/db';
-import { posts, referrers } from '@/db/schema';
+import { postTranslations, posts, referrers } from '@/db/schema';
+import type { PostLocale } from '@/lib/post-locale';
 
 /**
- * 조회수 상위 글 목록
+ * 조회수 상위 글 목록. 공개된 언어판마다 한 줄이고 조회수도 언어판마다 따로 센다.
  */
 export async function selectPopularPosts(limit = 10) {
-  return db
-    .select({
-      id: posts.id,
-      title: posts.title,
-      slug: posts.slug,
-      views: posts.views,
-    })
-    .from(posts)
-    .where(eq(posts.status, 'published'))
-    .orderBy(desc(posts.views))
-    .limit(limit);
+  const versions = unionAll(
+    db
+      .select({
+        id: posts.id,
+        locale: sql<PostLocale>`'ko'`.as('locale'),
+        title: posts.title,
+        slug: posts.slug,
+        views: posts.views,
+      })
+      .from(posts)
+      .where(eq(posts.status, 'published')),
+    db
+      .select({
+        id: posts.id,
+        locale: sql<PostLocale>`'en'`.as('locale'),
+        title: postTranslations.title,
+        slug: posts.slug,
+        views: postTranslations.views,
+      })
+      .from(postTranslations)
+      .innerJoin(posts, eq(postTranslations.postId, posts.id))
+      .where(
+        and(
+          eq(postTranslations.locale, 'en'),
+          eq(postTranslations.status, 'published')
+        )
+      )
+  ).as('versions');
+
+  return db.select().from(versions).orderBy(desc(versions.views)).limit(limit);
 }
 
 export type ReferrerGroupRow = {

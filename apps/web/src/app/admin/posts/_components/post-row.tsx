@@ -6,18 +6,22 @@ import { Badge } from '@/components/ui/badge';
 import type { AdminPostRow } from '@/types';
 import { PostActionsCellAction } from '../_actions/post-actions-cell.action';
 import { PostStatusToggleAction } from '../_actions/post-status-toggle.action';
+import { MakeEnglishCell } from './make-english-cell';
+import { PostStatusBadge } from './post-status-badge';
 
 type Props = {
   post: AdminPostRow;
 };
 
 export function PostRow({ post }: Props) {
+  const { english } = post;
   const isDraft = post.status === 'draft';
+  const isEnglishPublished = english?.status === 'published';
   const href = isDraft ? `/admin/posts/${post.id}/edit` : `/posts/${post.slug}`;
 
   return (
-    <li className="flex items-center gap-4 rounded-2xl border p-4">
-      <div className="bg-muted text-muted-foreground relative flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-xl text-xs">
+    <li className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl border p-4 lg:flex-nowrap">
+      <div className="bg-muted text-muted-foreground relative flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-xl text-xs sm:size-20">
         {post.thumbnailUrl ? (
           <Image
             src={post.thumbnailUrl}
@@ -33,8 +37,10 @@ export function PostRow({ post }: Props) {
 
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
+          {/* 미리 읽는 중에 글을 내리면, 내리기 전에 읽은 화면이 늦게 저장돼 내린 글이 계속 열린다 */}
           <Link
             href={href}
+            prefetch={false}
             className={
               post.title
                 ? 'font-semibold hover:underline'
@@ -46,8 +52,16 @@ export function PostRow({ post }: Props) {
           {post.category && (
             <Badge variant="secondary">{post.category.name}</Badge>
           )}
-          {isDraft && (
-            <Badge className="bg-status-draft text-foreground">임시저장</Badge>
+          {isDraft &&
+            (isEnglishPublished ? (
+              <Badge>영어판만 공개 중</Badge>
+            ) : (
+              <PostStatusBadge status="draft" />
+            ))}
+          {english?.status === 'draft' && (
+            <Badge className="bg-status-draft text-foreground">
+              영어판 임시저장
+            </Badge>
           )}
         </div>
 
@@ -66,12 +80,16 @@ export function PostRow({ post }: Props) {
                 locale: ko,
               })}{' '}
               자동 저장
+              {isEnglishPublished &&
+                ` · 영어 조회 ${english.views.toLocaleString()}`}
             </>
           ) : (
             <>
               {post.publishedAt &&
                 format(new Date(post.publishedAt), 'M월 d일', { locale: ko })}
-              {' · '}조회 {post.views.toLocaleString()}
+              {' · '}조회 {isEnglishPublished && '한국어 '}
+              {post.views.toLocaleString()}
+              {isEnglishPublished && `, 영어 ${english.views.toLocaleString()}`}
               {' · '}댓글 {post.commentCount}
               {post.tagNames.length > 0 &&
                 ` · ${post.tagNames.map((name) => `#${name}`).join(' ')}`}
@@ -80,9 +98,27 @@ export function PostRow({ post }: Props) {
         </p>
       </div>
 
-      <div className="flex shrink-0 items-center gap-3">
-        <PostActionsCellAction postId={post.id} postTitle={post.title} />
-        <PostStatusToggleAction postId={post.id} status={post.status} />
+      <div className="flex w-full shrink-0 items-center justify-end gap-3 lg:w-auto">
+        <PostActionsCellAction
+          postId={post.id}
+          postTitle={post.title}
+          slug={post.slug}
+          englishStatus={english?.status ?? null}
+        />
+        <PostStatusToggleAction
+          locale="ko"
+          postId={post.id}
+          status={post.status}
+        />
+        {english ? (
+          <PostStatusToggleAction
+            locale="en"
+            postId={post.id}
+            status={english.status}
+          />
+        ) : (
+          <MakeEnglishCell postId={post.id} />
+        )}
       </div>
     </li>
   );

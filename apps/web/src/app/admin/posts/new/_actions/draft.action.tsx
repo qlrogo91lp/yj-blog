@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { useNewPostStore } from '../_store';
 import { getStatusChangeMessage } from '../_utils/get-status-change-message';
+import { reportSaveFailure } from '../_utils/report-save-failure';
 
 export function DraftAction() {
   const status = useNewPostStore((s) => s.status);
@@ -16,7 +17,7 @@ export function DraftAction() {
   const handleClick = async () => {
     const result = await submitPost('save');
     if (!result.success) {
-      toast.error(result.error);
+      reportSaveFailure(result);
       return;
     }
     const message = getStatusChangeMessage(result.changedStatus);

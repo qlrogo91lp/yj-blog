@@ -14,8 +14,13 @@ export function CategoryCard({ category }: Props) {
       </div>
 
       <div className="min-w-0 flex-1">
-        <div className="flex items-baseline gap-2">
+        <div className="flex flex-wrap items-baseline gap-x-2">
           <span className="font-semibold">{category.name}</span>
+          {category.nameEn && (
+            <span className="text-muted-foreground text-sm">
+              {category.nameEn}
+            </span>
+          )}
           <span className="text-muted-foreground font-mono text-xs">
             /{category.slug}
           </span>

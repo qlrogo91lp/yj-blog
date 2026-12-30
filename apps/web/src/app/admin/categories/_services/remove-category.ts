@@ -1,9 +1,8 @@
 'use server';
 
-import { revalidatePath, revalidateTag } from 'next/cache';
-import { CACHE_TAGS } from '@/db/cache-tags';
 import { deleteCategory } from '@/db/queries/categories';
 import { isAdmin } from '@/lib/admin-auth';
+import { revalidateCategoryCaches } from '@/lib/revalidate-posts';
 
 type Result = { success: true } | { success: false; error: string };
 
@@ -14,8 +13,7 @@ export async function removeCategory(id: number): Promise<Result> {
 
   try {
     await deleteCategory(id);
-    revalidateTag(CACHE_TAGS.categories, 'max');
-    revalidatePath('/admin/categories');
+    revalidateCategoryCaches();
     return { success: true };
   } catch (error) {
     if (error instanceof Error && error.message.includes('foreign')) {

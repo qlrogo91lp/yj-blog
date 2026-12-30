@@ -40,6 +40,7 @@ export function CategoryFormDialogAction({
     resolver: zodResolver(categoryFormSchema),
     defaultValues: {
       name: '',
+      nameEn: '',
       slug: '',
       description: '',
     },
@@ -49,6 +50,7 @@ export function CategoryFormDialogAction({
     if (open) {
       form.reset({
         name: category?.name ?? '',
+        nameEn: category?.nameEn ?? '',
         slug: category?.slug ?? '',
         description: category?.description ?? '',
       });
@@ -111,6 +113,23 @@ export function CategoryFormDialogAction({
             {form.formState.errors.name && (
               <p className="text-sm text-destructive">
                 {form.formState.errors.name.message}
+              </p>
+            )}
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="nameEn">영어 이름 (선택)</Label>
+            <Input
+              id="nameEn"
+              placeholder="Category name"
+              aria-describedby="nameEn-help"
+              {...form.register('nameEn')}
+            />
+            <p id="nameEn-help" className="text-muted-foreground text-xs">
+              영어 글에 보입니다. 비우면 한국어 이름이 보입니다.
+            </p>
+            {form.formState.errors.nameEn && (
+              <p className="text-sm text-destructive">
+                {form.formState.errors.nameEn.message}
               </p>
             )}
           </div>

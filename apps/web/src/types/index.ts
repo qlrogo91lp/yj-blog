@@ -13,8 +13,9 @@ export type {
   PostWithCategoryAndTags,
   AdminPostRow,
   PostFormValues,
+  EnglishDraft,
 } from './post';
-export { postFormSchema } from './post';
+export { postFormSchema, translationFormSchema } from './post';
 
 export type {
   Comment,
