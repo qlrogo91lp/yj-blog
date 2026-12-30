@@ -31,14 +31,16 @@ export function PhotoStatusAction({
         role="alert"
         className={cn(
           boxClassName,
-          'flex w-max max-w-[max(11.5rem,calc(100%-1rem))] flex-wrap items-center p-1 max-sm:max-w-46'
+          'flex w-max max-w-[max(11.5rem,calc(100%-1rem))] flex-wrap items-center p-1 max-sm:max-w-46',
+          // 묶음에서는 옆 사진의 표시를 가리지 않게 사진 폭 안에서 접는다
+          'in-data-gallery:max-w-[min(11.5rem,calc(100%-1rem))]! sm:in-data-gallery:max-w-[calc(100%-1rem)]!'
         )}
       >
-        <span className="text-destructive inline-flex h-10 items-center gap-1.5 px-2 whitespace-nowrap">
-          <CircleAlert size={18} />
+        <span className="text-destructive inline-flex min-h-10 items-center gap-1.5 px-2 break-keep">
+          <CircleAlert size={18} className="shrink-0" />
           올리지 못했습니다
         </span>
-        <span className="flex">
+        <span className="flex flex-wrap">
           <button
             type="button"
             className={buttonClassName}
@@ -58,12 +60,13 @@ export function PhotoStatusAction({
     );
   }
 
+  // 표시를 잡고 끌어도 사진이 끌리게 한다
   return (
     <span
       role="status"
       className={cn(
         boxClassName,
-        'inline-flex h-10 items-center gap-1.5 px-3 whitespace-nowrap',
+        'pointer-events-none inline-flex h-10 items-center gap-1.5 px-3 whitespace-nowrap',
         photo.status === 'waiting' && 'text-muted-foreground'
       )}
     >

@@ -11,29 +11,38 @@ const uploadedUrl = 'https://assets.yjlogs.com/images/e2e.png';
 
 test.skip(!adminToken, '관리자 세션 토큰이 없습니다');
 
-/** 글을 쓰다가 가로 400, 세로 300인 사진을 붙여넣고 이어서 쓴다 */
-async function pastePhotos(page: Page, count: number) {
+/** 글을 쓰다가 사진을 붙여넣고 이어서 쓴다. 크기를 정하지 않으면 가로 400, 세로 300이다 */
+async function pastePhotos(
+  page: Page,
+  count: number,
+  size = { width: 400, height: 300 }
+) {
   await page.locator('.ProseMirror').click();
   await page.keyboard.type('앞 글');
   await page.keyboard.press('Enter');
-  await page.evaluate(async (photoCount) => {
-    const canvas = document.createElement('canvas');
-    canvas.width = 400;
-    canvas.height = 300;
-    canvas.getContext('2d')!.fillRect(0, 0, 400, 300);
-    const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done));
-    const clipboardData = new DataTransfer();
-    for (let i = 0; i < photoCount; i++) {
-      clipboardData.items.add(
-        new File([blob!], `${i}.png`, { type: 'image/png' })
+  await page.evaluate(
+    async ({ photoCount, width, height }) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      canvas.getContext('2d')!.fillRect(0, 0, width, height);
+      const blob = await new Promise<Blob | null>((done) =>
+        canvas.toBlob(done)
       );
-    }
-    document
-      .querySelector('.ProseMirror')!
-      .dispatchEvent(
-        new ClipboardEvent('paste', { clipboardData, bubbles: true })
-      );
-  }, count);
+      const clipboardData = new DataTransfer();
+      for (let i = 0; i < photoCount; i++) {
+        clipboardData.items.add(
+          new File([blob!], `${i}.png`, { type: 'image/png' })
+        );
+      }
+      document
+        .querySelector('.ProseMirror')!
+        .dispatchEvent(
+          new ClipboardEvent('paste', { clipboardData, bubbles: true })
+        );
+    },
+    { photoCount: count, ...size }
+  );
   await expect(page.locator('[data-photo-id]')).toHaveCount(count);
   await page.keyboard.type('뒷글');
 }
@@ -131,4 +140,75 @@ test('실패한 사진은 저장할 내용에서 빠지고, 다시 올리면 들
   const retriedBody = await save();
   expect(retriedBody.split(uploadedUrl)).toHaveLength(3);
   expect(retriedBody).not.toContain('blob:');
+});
+
+test('폰 세로 캡처 묶음에서도 표시와 도구가 서로 겹치지 않는다', async ({
+  page,
+  baseURL,
+}) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await openNewPost(page, baseURL!, async (count) => {
+    if (count === 1) return { error: '업로드에 실패했습니다' };
+    return new Promise(() => {});
+  });
+  await pastePhotos(page, 3, { width: 390, height: 844 });
+  await expect(page.getByText('올리지 못했습니다')).toBeVisible();
+  // 대기 중인 마지막 사진은 화면 밖이므로 첫 사진을 눌러 묶음을 고른다
+  const [first] = await page.locator('[data-photo-id] img').all();
+  await first.click({ position: { x: 60, y: 180 } });
+  await expect(page.getByRole('toolbar')).not.toHaveCount(0);
+
+  const overlaps = await page.evaluate(() => {
+    const boxes = [
+      ...document.querySelectorAll(
+        '[data-photo-id] :is([role=status], [role=alert], [role=toolbar])'
+      ),
+    ].map((el) => ({
+      name: el.textContent || '도구',
+      rect: el.getBoundingClientRect(),
+    }));
+    return boxes.flatMap((a, i) =>
+      boxes
+        .slice(i + 1)
+        .filter(
+          (b) =>
+            a.rect.left < b.rect.right &&
+            b.rect.left < a.rect.right &&
+            a.rect.top < b.rect.bottom &&
+            b.rect.top < a.rect.bottom
+        )
+        .map((b) => `${a.name} / ${b.name}`)
+    );
+  });
+  expect(overlaps).toEqual([]);
+});
+
+test('고르지 않은 묶음은 버튼이 뜨는 자리를 잡아도 끌린다', async ({
+  page,
+  baseURL,
+}) => {
+  // 놓을 자리가 아래 저장 줄에 가리지 않는 높이
+  await page.setViewportSize({ width: 1280, height: 1300 });
+  await openNewPost(page, baseURL!, async () => uploaded);
+  await pastePhotos(page, 2);
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('끝 글');
+  await expect(page.locator('[data-photo-id] [role=status]')).toHaveCount(0);
+
+  // 사진을 고르면 이 자리에 "대표" 버튼이 뜬다
+  const photo = (await page.locator('[data-photo-id]').first().boundingBox())!;
+  const end = (await page.getByText('끝 글', { exact: true }).boundingBox())!;
+  await page.mouse.move(photo.x + 35, photo.y + 28);
+  await page.mouse.down();
+  await page.mouse.move(photo.x + 50, photo.y + 60, { steps: 5 });
+  await page.mouse.move(end.x + 10, end.y + end.height - 3, { steps: 10 });
+  await page.mouse.up();
+
+  await expect
+    .poll(async () => {
+      const text = await page.getByText('뒷글', { exact: true }).boundingBox();
+      const moved = await page.locator('[data-photo-id]').first().boundingBox();
+      return moved!.y > text!.y;
+    })
+    .toBe(true);
 });

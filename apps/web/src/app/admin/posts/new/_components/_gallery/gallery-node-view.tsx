@@ -59,6 +59,14 @@ export function GalleryNodeView({
               className="relative scroll-mt-28 scroll-mb-18"
             >
               {/* 누르는 순간 뜨는 버튼과 도구가 사진 끌기를 막지 않게, 사진 뒤에 두고 누르는 동안 비켜 준다 */}
+              <PhotoImage
+                src={src}
+                photo={photo}
+                alt={image.alt}
+                width={image.width}
+                height={image.height}
+                className="peer"
+              />
               <PhotoBadgeAction
                 editor={editor}
                 src={src}
@@ -68,7 +76,7 @@ export function GalleryNodeView({
                 onRemove={() => remove(index)}
               />
               {selected && (
-                <div className="absolute bottom-2 left-2 z-10 max-w-[calc(100%-1rem)]">
+                <div className="absolute bottom-2 left-2 z-10 max-w-[calc(100%-1rem)] peer-active:pointer-events-none">
                   <GallerySlideToolbar
                     index={index}
                     total={images.length}
@@ -81,13 +89,6 @@ export function GalleryNodeView({
                   />
                 </div>
               )}
-              <PhotoImage
-                src={src}
-                photo={photo}
-                alt={image.alt}
-                width={image.width}
-                height={image.height}
-              />
             </div>
             {image.caption && <figcaption>{image.caption}</figcaption>}
           </figure>
