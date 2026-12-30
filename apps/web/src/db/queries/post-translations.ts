@@ -230,7 +230,6 @@ export async function updateTranslationStatus(
     .returning({
       status: postTranslations.status,
       publishedAt: postTranslations.publishedAt,
-      version: translationVersion,
     });
 
   return updated ?? null;

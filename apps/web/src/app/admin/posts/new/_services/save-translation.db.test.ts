@@ -13,6 +13,7 @@ import {
 import { deleteTag } from '@/db/queries/tags';
 import { postTranslations, posts, tags } from '@/db/schema';
 import { getContentKey } from '@/lib/content-key';
+import { editTranslationStatus } from '../../_services/edit-translation-status';
 import { saveTranslation } from './save-translation';
 
 vi.mock('@clerk/nextjs/server', () => ({
@@ -214,6 +215,17 @@ describe('saveTranslation', () => {
     await deleteTag(tagIds[0]);
     expect(await save({ ...known, tagIds: [tagIds[1]] })).toMatchObject({
       success: true,
+    });
+  });
+
+  it('다른 곳에서 바뀐 뒤 상태를 바꿔도 그 내용을 아는 것으로 보지 않는다', async () => {
+    const known = await create();
+    await writeByBot({ content: '<p>By Writer</p>' });
+    await editTranslationStatus(postId, 'published');
+
+    expect(await save(known)).toMatchObject({
+      success: false,
+      conflict: { content: '<p>By Writer</p>', status: 'published' },
     });
   });
 

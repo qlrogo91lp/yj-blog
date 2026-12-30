@@ -9,8 +9,6 @@ type Result =
       success: true;
       status: 'draft' | 'published';
       publishedAt: Date | null;
-      /** 편집 화면이 다음 저장에 함께 보내는 표시. saveTranslation을 참고 */
-      seen: string[];
     }
   | { success: false; error: string };
 
@@ -34,12 +32,7 @@ export async function editTranslationStatus(
     }
 
     revalidatePostCaches();
-    return {
-      success: true,
-      status: updated.status,
-      publishedAt: updated.publishedAt,
-      seen: [updated.version],
-    };
+    return { success: true, ...updated };
   } catch {
     return { success: false, error: '상태 변경에 실패했습니다' };
   }

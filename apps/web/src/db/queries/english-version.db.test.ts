@@ -67,18 +67,17 @@ it('글이 없는 것과 영어판이 없는 것을 구분하고, 있으면 태�
 it('상태를 바꿔도 처음 발행한 날짜와 한국어판은 그대로이고 버전은 바뀐다', async () => {
   await addEnglish();
   const before = await readPost();
-  const version = (await selectEnglishVersion(postId))?.english?.version;
+  const readVersion = async () =>
+    (await selectEnglishVersion(postId))?.english?.version;
+  const version = await readVersion();
 
   const published = await updateTranslationStatus(postId, 'published');
   expect(published?.status).toBe('published');
   expect(published?.publishedAt).toBeInstanceOf(Date);
-  expect(published?.version).not.toBe(version);
+  expect(await readVersion()).not.toBe(version);
 
   const drafted = await updateTranslationStatus(postId, 'draft');
   expect(drafted?.publishedAt).toEqual(published?.publishedAt);
-  expect(drafted?.version).toBe(
-    (await selectEnglishVersion(postId))?.english?.version
-  );
   expect(await readPost()).toEqual(before);
 });
 

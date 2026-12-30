@@ -1,6 +1,8 @@
 import { create } from 'zustand';
+import { getContentKey } from '@/lib/content-key';
+import type { PostLocale } from '@/lib/post-locale';
 import { generateSlug } from '@/lib/slugify';
-import type { savePost } from './_services/save-post';
+import type { EnglishDraft } from '@/types';
 import { createRequestQueue } from './_utils/request-queue';
 
 type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
@@ -17,9 +19,27 @@ type SubmitResult =
       /** 저장만 했는데 이 화면이 알던 발행 상태와 달라졌으면 그 상태 */
       changedStatus: PostStatus | null;
     }
-  | { success: false; error: string };
+  | {
+      success: false;
+      error: string;
+      /** 영어판이 다른 곳에서 바뀌어, 어느 글을 남길지 골라야 하는지 */
+      isConflict?: true;
+    };
 
 type UploadPhotoResult = { url: string } | { error: string };
+
+type ManageResult = { success: true } | { success: false; error: string };
+
+/** 영어판을 고칠 때만 쓰는 값 */
+type EnglishState = {
+  /** 저장된 영어판이 있는지. 없으면 첫 저장이 새로 만든다 */
+  isSaved: boolean;
+  /** 이 화면이 아는 영어판의 표시. 여기에 없는 내용은 서버가 덮어쓰지 않는다 */
+  seen: string[];
+  /** 저장하지 못했을 때 서버에 저장돼 있던 다른 내용. 고를 때까지 자동 저장을 멈춘다 */
+  conflict: EnglishDraft | null;
+  isConflictOpen: boolean;
+};
 
 type State = {
   postId: number | null;
@@ -45,6 +65,8 @@ type State = {
   openCount: number;
   /** 답을 기다리는 사진·태그 작업 수. 저장은 이 작업이 글에 반영된 뒤 내용을 읽는다 */
   pendingEditCount: number;
+  /** 한국어판을 고치는 중이면 null */
+  english: EnglishState | null;
 };
 
 type Action = {
@@ -77,6 +99,8 @@ type Action = {
     thumbnailUrl: string | null;
     status: 'draft' | 'published';
     publishedAt: Date | null;
+    /** 영어판을 열 때만 준다 */
+    english?: Pick<EnglishState, 'isSaved' | 'seen'>;
   }) => void;
   /**
    * 서버의 답을 받아 글에 반영하는 작업(사진·태그)을 실행한다.
@@ -91,7 +115,19 @@ type Action = {
   ) => Promise<UploadPhotoResult | null>;
   /** save는 지금 발행 상태를 유지한 채 저장하고, publish는 공개한다 */
   submitPost: (intent: 'save' | 'publish') => Promise<SubmitResult>;
+  /** 어느 글을 남길지 고르는 창을 열고 닫는다. 닫아도 두 글은 그대로다 */
+  openConflict: () => void;
+  closeConflict: () => void;
+  /** 이 화면에서 쓴 내용을 버리고 저장돼 있는 영어판을 연다 */
+  openSavedDraft: () => void;
+  /** 저장돼 있는 영어판을 이 화면의 내용으로 바꾼다. 발행을 누른 뒤였어도 저장만 한다 */
+  keepMyDraft: () => Promise<SubmitResult>;
+  revertToDraft: () => Promise<ManageResult>;
+  removeEnglish: () => Promise<ManageResult>;
 };
+
+export const selectLocale = (s: { english: object | null }): PostLocale =>
+  s.english ? 'en' : 'ko';
 
 export const selectIsDirty = (s: {
   changeCount: number;
@@ -107,22 +143,33 @@ export const selectHasUnsaved = (s: {
 
 const enqueueRequest = createRequestQueue();
 
+type PostContent = Pick<
+  State,
+  | 'title'
+  | 'content'
+  | 'categoryId'
+  | 'seriesId'
+  | 'tagIds'
+  | 'excerpt'
+  | 'metaTitle'
+  | 'thumbnailUrl'
+>;
+
+type SaveResult =
+  | {
+      success: true;
+      postId: number;
+      status: PostStatus;
+      publishedAt: Date | null;
+      /** 영어판을 저장했을 때만 온다 */
+      slug?: string;
+      seen?: string[];
+    }
+  | { success: false; error: string; conflict?: EnglishDraft };
+
 /** 보내고 답을 기다리는 저장 */
 type SendingPost = {
-  content: Partial<
-    Pick<
-      State,
-      | 'title'
-      | 'content'
-      | 'categoryId'
-      | 'seriesId'
-      | 'tagIds'
-      | 'slug'
-      | 'excerpt'
-      | 'metaTitle'
-      | 'thumbnailUrl'
-    >
-  >;
+  content: Partial<PostContent & Pick<State, 'slug'>>;
   /** 서버가 답했거나 응답이 끊기면 끝난다 */
   settled: Promise<unknown>;
   /** 답을 기다리는 사이 같은 글을 다시 열었으면 그 화면의 openCount */
@@ -130,10 +177,12 @@ type SendingPost = {
 };
 
 /**
- * 답을 기다리는 저장을 글 번호로 찾는다. 저장하자마자 나갔다가 같은 글을 다시 열면 서버는 아직 옛 내용을
- * 주므로, 보낸 내용으로 열고 다음 요청은 앞의 저장이 끝난 뒤에 보낸다.
+ * 답을 기다리는 저장을 언어판과 글 번호로 찾는다. 저장하자마자 나갔다가 같은 글을 다시 열면 서버는 아직 옛
+ * 내용을 주므로, 보낸 내용으로 열고 다음 요청은 앞의 저장이 끝난 뒤에 보낸다.
  */
-const sendingPosts = new Map<number, SendingPost>();
+const sendingPosts = new Map<string, SendingPost>();
+const getSendingKey = (locale: PostLocale, postId: number) =>
+  `${locale}:${postId}`;
 
 /** 보낸 내용으로 다시 연 글의 changeCount. 거절될 수 있으므로 저장하지 않은 것으로 센다 */
 const reopenedChangeCount = 1;
@@ -165,6 +214,7 @@ export const useNewPostStore = create<State & Action>((set, get) => ({
   savedChangeCount: 0,
   openCount: 0,
   pendingEditCount: 0,
+  english: null,
 
   setPostId: (postId) => set({ postId }),
   setTitle: (title) => set((s) => ({ title, changeCount: s.changeCount + 1 })),
@@ -210,12 +260,18 @@ export const useNewPostStore = create<State & Action>((set, get) => ({
       savedChangeCount: 0,
       openCount: s.openCount + 1,
       pendingEditCount: 0,
+      english: null,
     })),
-  initializePost: (data) => {
-    const sending = sendingPosts.get(data.postId);
+  initializePost: ({ english, ...data }) => {
+    const sending = sendingPosts.get(
+      getSendingKey(english ? 'en' : 'ko', data.postId)
+    );
     set((s) => ({
       ...data,
       ...sending?.content,
+      english: english
+        ? { ...english, conflict: null, isConflictOpen: false }
+        : null,
       isGeneratingExcerpt: false,
       saveStatus: 'idle',
       saveError: null,
@@ -242,7 +298,7 @@ export const useNewPostStore = create<State & Action>((set, get) => ({
   uploadPhoto: async (file, type, isCurrent) => {
     if (!isCurrent()) return null;
     return enqueueRequest(get().openCount, async () => {
-      await waitForSendingPost(get().postId);
+      await waitForSendingPost(get());
       if (!isCurrent()) return null;
       try {
         const { uploadImage } = await import('./_services/upload-image');
@@ -271,9 +327,7 @@ export const useNewPostStore = create<State & Action>((set, get) => ({
     set({ saveStatus: 'saving', saveError: null });
 
     try {
-      // 동적 import: save-post.ts는 'use server' 파일로 db/index.ts(neon 호출)를 정적 참조하면
-      // DATABASE_URL 없는 Vitest 환경에서 스토어 import만으로도 크래시난다.
-      const { savePost } = await import('./_services/save-post');
+      const send = await loadSender(selectLocale(get()));
       await waitForPendingEdits(openCount);
       // 앞 글의 openCount로 줄을 부르면 새로 연 글의 줄이 끊긴다
       if (!isCurrent()) return notSentResult;
@@ -281,7 +335,7 @@ export const useNewPostStore = create<State & Action>((set, get) => ({
       return await enqueueRequest(
         openCount,
         async (): Promise<SubmitResult> => {
-          await waitForSendingPost(get().postId);
+          await waitForSendingPost(get());
           if (!isCurrent()) return notSentResult;
           const state = get();
           const changeCountAtStart = state.changeCount;
@@ -302,16 +356,10 @@ export const useNewPostStore = create<State & Action>((set, get) => ({
             thumbnailUrl: state.thumbnailUrl,
           };
           const result = await trackSending(
-            state.postId,
+            state,
             // 비워 둔 slug에 자동으로 만든 값은 거절되면 버리므로, 다시 연 글에 옮기지 않는다
             isSlugKept ? content : { ...content, slug },
-            () =>
-              savePost({
-                ...content,
-                postId: state.postId,
-                slug,
-                intent,
-              })
+            () => send(state, { ...content, slug }, intent)
           );
 
           // 답을 기다리는 사이 다른 글을 열었다. 이 답을 반영하면 새로 연 글이 앞 글의 번호로
@@ -320,7 +368,7 @@ export const useNewPostStore = create<State & Action>((set, get) => ({
             return result.success
               ? {
                   success: true,
-                  slug,
+                  slug: result.slug ?? slug,
                   isCurrent: false,
                   status: result.status,
                   changedStatus: null,
@@ -333,9 +381,8 @@ export const useNewPostStore = create<State & Action>((set, get) => ({
 
           if (result.success) {
             set({
+              ...toSavedState(result),
               postId: result.postId,
-              status: result.status,
-              publishedAt: result.publishedAt,
               savedChangeCount: changeCountAtStart,
               saveStatus: 'saved',
               lastSavedAt: new Date(),
@@ -344,7 +391,7 @@ export const useNewPostStore = create<State & Action>((set, get) => ({
               intent === 'save' && result.status !== state.status;
             return {
               success: true,
-              slug,
+              slug: result.slug ?? slug,
               isCurrent: true,
               status: result.status,
               changedStatus: isChanged ? result.status : null,
@@ -359,6 +406,11 @@ export const useNewPostStore = create<State & Action>((set, get) => ({
             isSlugKept && !isMaybeSaved && get().slug === slug;
           if (shouldClearSlug) set({ slug: '' });
           set({ saveStatus: 'error', saveError: result.error });
+          const { conflict } = result;
+          if (conflict) {
+            set((s) => ({ english: s.english && { ...s.english, conflict } }));
+            return { success: false, error: result.error, isConflict: true };
+          }
           return { success: false, error: result.error };
         }
       );
@@ -371,21 +423,200 @@ export const useNewPostStore = create<State & Action>((set, get) => ({
       return { success: false, error };
     }
   },
+  openConflict: () =>
+    set((s) => ({
+      english: s.english && { ...s.english, isConflictOpen: true },
+    })),
+  closeConflict: () =>
+    set((s) => ({
+      english: s.english && { ...s.english, isConflictOpen: false },
+    })),
+  openSavedDraft: () => {
+    const { postId, slug, categoryId, seriesId, thumbnailUrl, english } = get();
+    if (postId === null || !english?.conflict) return;
+    const { title, content, excerpt, metaTitle, tagIds, status, publishedAt } =
+      english.conflict;
+    get().initializePost({
+      postId,
+      slug,
+      categoryId,
+      seriesId,
+      thumbnailUrl,
+      title,
+      content,
+      excerpt,
+      metaTitle,
+      tagIds,
+      status,
+      publishedAt,
+      english: { isSaved: true, seen: english.conflict.seen },
+    });
+  },
+  keepMyDraft: () => {
+    set((s) => ({
+      english: s.english?.conflict
+        ? {
+            isSaved: true,
+            seen: [...s.english.seen, ...s.english.conflict.seen],
+            conflict: null,
+            isConflictOpen: false,
+          }
+        : s.english,
+    }));
+    return get().submitPost('save');
+  },
+  revertToDraft: () =>
+    manageEnglish(async (postId) => {
+      const { editTranslationStatus } =
+        await import('../_services/edit-translation-status');
+      const result = await editTranslationStatus(postId, 'draft');
+      if (!result.success) return { result };
+      // 버전은 바뀌어도 내용이 같아 seen은 그대로 둔다. 새 버전을 더하면 그 사이 다른 곳에서 바뀐 내용까지
+      // 아는 것이 되어 다음 저장이 덮어쓴다
+      const { status, publishedAt } = result;
+      return {
+        result: { success: true },
+        toState: () => ({ status, publishedAt }),
+      };
+    }),
+  removeEnglish: () =>
+    manageEnglish(async (postId) => {
+      const { removeTranslation } =
+        await import('../_services/remove-translation');
+      return {
+        result: await removeTranslation(postId),
+        // 남은 내용을 저장하지 않은 것으로 세면 나가기 전에 묻거나 다시 저장한다
+        toState: ({ changeCount }) => ({
+          savedChangeCount: changeCount,
+          status: 'draft',
+          publishedAt: null,
+          english: {
+            isSaved: false,
+            seen: [],
+            conflict: null,
+            isConflictOpen: false,
+          },
+        }),
+      };
+    }),
 }));
+
+/**
+ * 영어판의 상태를 바꾸거나 지운다. 저장과 같은 잠금과 줄을 써서, 먼저 보낸 저장의 답이 나중에 와 상태를
+ * 되돌리거나 지운 영어판을 저장하려는 일이 없게 한다.
+ */
+async function manageEnglish(
+  request: (postId: number) => Promise<{
+    result: ManageResult;
+    /** 성공했을 때 반영할 값 */
+    toState?: (state: State) => Partial<State>;
+  }>
+): Promise<ManageResult> {
+  const { getState: get, setState: set } = useNewPostStore;
+  const { postId, saveStatus, openCount } = get();
+  if (postId === null) return { success: false, error: '저장된 글이 없습니다' };
+  if (saveStatus === 'saving') {
+    return { success: false, error: '이미 저장 중입니다' };
+  }
+
+  const isCurrent = () => get().openCount === openCount;
+  set({ saveStatus: 'saving' });
+  try {
+    return await enqueueRequest(openCount, async () => {
+      await waitForSendingPost(get());
+      const { result, toState } = await request(postId);
+      if (isCurrent() && result.success && toState) set(toState(get()));
+      return result;
+    });
+  } catch {
+    return {
+      success: false,
+      error:
+        '응답을 받지 못했습니다. 바뀌었을 수 있으니 새로 고침해 확인해 주세요',
+    };
+  } finally {
+    if (isCurrent()) set({ saveStatus });
+  }
+}
+
+type SendPost = (
+  state: State,
+  content: PostContent & Pick<State, 'slug'>,
+  intent: 'save' | 'publish'
+) => Promise<SaveResult>;
+
+/**
+ * 언어판에 맞는 저장을 불러온다.
+ *
+ * 동적 import: 'use server' 파일이 db/index.ts(neon 호출)를 정적 참조하므로, 정적으로 부르면
+ * DATABASE_URL 없는 Vitest 환경에서 스토어 import만으로도 크래시난다.
+ */
+async function loadSender(locale: PostLocale): Promise<SendPost> {
+  if (locale === 'ko') {
+    const { savePost } = await import('./_services/save-post');
+    return ({ postId }, content, intent) =>
+      savePost({ ...content, postId, intent });
+  }
+
+  const { saveTranslation } = await import('./_services/save-translation');
+  return async ({ postId, english }, content, intent) => {
+    if (postId === null || !english) throw new Error('영어판이 아닙니다');
+    const { title, content: body, excerpt, metaTitle, tagIds } = content;
+    const values = { title, content: body, excerpt, metaTitle, tagIds };
+    try {
+      return await saveTranslation({
+        ...values,
+        postId,
+        isSaved: english.isSaved,
+        seen: english.seen,
+        intent,
+      });
+    } catch (error) {
+      // 저장됐을 수도 있다. 다음 저장이 이 내용을 다른 곳에서 바뀐 것으로 보지 않게 한다
+      useNewPostStore.setState((s) =>
+        s.postId === postId && s.english
+          ? {
+              english: {
+                ...s.english,
+                seen: [...s.english.seen, getContentKey(values)],
+              },
+            }
+          : {}
+      );
+      throw error;
+    }
+  };
+}
+
+/** 저장된 뒤 화면에 반영할 값 */
+function toSavedState(
+  result: Extract<SaveResult, { success: true }>
+): Partial<State> {
+  const { status, publishedAt, slug, seen } = result;
+  if (slug === undefined || !seen) return { status, publishedAt };
+  return {
+    status,
+    publishedAt,
+    slug,
+    english: { isSaved: true, seen, conflict: null, isConflictOpen: false },
+  };
+}
 
 /** 저장을 보내고, 답이 올 때까지 보낸 내용을 sendingPosts에 둔다. */
 async function trackSending(
-  postId: number | null,
+  state: State,
   content: SendingPost['content'],
-  send: () => ReturnType<typeof savePost>
+  send: () => Promise<SaveResult>
 ) {
+  const { postId } = state;
   // 새 글은 저장이 끝나야 번호가 생겨, 그 전에는 다시 열 수 없다
   if (postId === null) return send();
 
   let settle = () => {};
   const settled = new Promise<void>((resolve) => (settle = resolve));
   const sending: SendingPost = { content, settled, reopenCount: null };
-  sendingPosts.set(postId, sending);
+  const key = getSendingKey(selectLocale(state), postId);
+  sendingPosts.set(key, sending);
   try {
     const result = await send();
     if (
@@ -393,14 +624,13 @@ async function trackSending(
       useNewPostStore.getState().openCount === sending.reopenCount
     ) {
       useNewPostStore.setState({
-        status: result.status,
-        publishedAt: result.publishedAt,
+        ...toSavedState(result),
         savedChangeCount: reopenedChangeCount,
       });
     }
     return result;
   } finally {
-    sendingPosts.delete(postId);
+    sendingPosts.delete(key);
     settle();
   }
 }
@@ -409,8 +639,10 @@ async function trackSending(
  * 같은 글의 앞선 저장이 끝날 때까지 기다린다. 화면을 옮긴 뒤의 요청은 앞의 요청과 동시에 나가므로,
  * 기다리지 않으면 서버가 옛 내용을 나중에 받아 새 내용을 덮는다.
  */
-async function waitForSendingPost(postId: number | null) {
-  if (postId !== null) await sendingPosts.get(postId)?.settled;
+async function waitForSendingPost(state: State) {
+  if (state.postId === null) return;
+  const key = getSendingKey(selectLocale(state), state.postId);
+  await sendingPosts.get(key)?.settled;
 }
 
 /** 진행 중인 사진·태그 작업이 글에 반영되거나 다른 글을 열 때까지 기다린다. */
