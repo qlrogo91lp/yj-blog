@@ -187,7 +187,7 @@ pnpm test:run    # Vitest 1회 실행 (CI용)
 pnpm test:e2e    # Playwright E2E 테스트
 
 # DB
-pnpm exec drizzle-kit push    # schema.ts 변경 후 DB에 바로 반영
+pnpm exec drizzle-kit push --strict --verbose  # DB에 바로 반영. 먼저 docs/database.md를 읽는다
 pnpm exec drizzle-kit studio  # DB 데이터 GUI로 확인
 ```
 
