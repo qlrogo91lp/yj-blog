@@ -100,6 +100,7 @@ export async function insertCategory(
     .insert(categories)
     .values({
       name: data.name,
+      nameEn: data.nameEn || null,
       slug: data.slug,
       description: data.description ?? null,
     })
@@ -119,6 +120,7 @@ export async function updateCategory(
     .update(categories)
     .set({
       name: data.name,
+      nameEn: data.nameEn || null,
       slug: data.slug,
       description: data.description ?? null,
     })

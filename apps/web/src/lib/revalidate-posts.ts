@@ -16,6 +16,16 @@ export function revalidatePostCaches(): void {
 }
 
 /**
+ * 카테고리를 더하거나 고치거나 지운 뒤 카테고리와, 카테고리 이름이 담긴 글 조회를 함께 무효화한다.
+ * 이름을 고친 뒤 처음 여는 글에도 새 이름이 보이도록 바로 만료시킨다.
+ */
+export function revalidateCategoryCaches(): void {
+  revalidateTag(CACHE_TAGS.categories, { expire: 0 });
+  revalidateTag(CACHE_TAGS.posts, { expire: 0 });
+  revalidatePath('/admin/categories');
+}
+
+/**
  * 글 하나에 댓글이 달리거나 지워진 뒤 두 언어판의 글 화면을 갱신한다.
  *
  * selectCommentsByPostId가 unstable_cache로 감싸져 있어 revalidatePath만으로는

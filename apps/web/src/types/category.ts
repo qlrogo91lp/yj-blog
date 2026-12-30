@@ -14,6 +14,12 @@ export const categoryFormSchema = z.object({
     .string()
     .min(1, '이름을 입력해주세요')
     .max(50, '이름은 50자 이하여야 합니다'),
+  /** 영어 글에 보이는 이름. 비우면 한국어 이름이 보인다 */
+  nameEn: z
+    .string()
+    .trim()
+    .max(50, '영어 이름은 50자 이하여야 합니다')
+    .optional(),
   slug: z
     .string()
     .min(1, 'slug를 입력해주세요')
