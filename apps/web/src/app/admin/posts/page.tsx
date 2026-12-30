@@ -27,7 +27,7 @@ export default async function AdminPostsPage({ searchParams }: Props) {
         title="글 관리"
         description={describePostCounts(allPosts)}
         action={
-          <div className="flex items-center gap-3">
+          <div className="flex shrink-0 items-center gap-3">
             <PostStatusFilterAction current={current} />
             <Button className="rounded-full" asChild>
               <Link href="/admin/posts/new">
