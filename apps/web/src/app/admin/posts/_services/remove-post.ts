@@ -8,7 +8,7 @@ import { deletePostById } from '@/db/queries/posts';
 import { postImages } from '@/db/schema';
 import { isAdmin } from '@/lib/admin-auth';
 import { deleteR2Objects } from '@/lib/r2';
-import { revalidatePostCaches } from '@/lib/revalidate-posts';
+import { revalidateHiddenPost } from '@/lib/revalidate-posts';
 
 type Result = { success: true } | { success: false; error: string };
 
@@ -38,7 +38,7 @@ export async function removePost(postId: number): Promise<Result> {
       return { success: false, error: '글을 찾을 수 없습니다' };
     }
 
-    revalidatePostCaches();
+    revalidateHiddenPost();
     revalidateTag(CACHE_TAGS.comments, { expire: 0 });
 
     return { success: true };

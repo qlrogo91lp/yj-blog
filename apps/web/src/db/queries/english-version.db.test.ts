@@ -78,12 +78,14 @@ it('상태를 바꿔도 처음 발행한 날짜와 한국어판은 그대로이�
 
   const drafted = await updateTranslationStatus(postId, 'draft');
   expect(drafted?.publishedAt).toEqual(published?.publishedAt);
+  const republished = await updateTranslationStatus(postId, 'published');
+  expect(republished?.publishedAt).toEqual(published?.publishedAt);
   expect(await readPost()).toEqual(before);
 });
 
 it('영어판이 없으면 상태를 바꾸거나 지울 것이 없다', async () => {
   expect(await updateTranslationStatus(postId, 'published')).toBeNull();
-  expect(await deleteTranslation(postId)).toBe(false);
+  expect(await deleteTranslation(postId, '')).toBe(false);
 });
 
 it('지우면 영어판과 태그 연결만 없어진다', async () => {
@@ -100,7 +102,9 @@ it('지우면 영어판과 태그 연결만 없어진다', async () => {
   });
   const before = await readPost();
 
-  expect(await deleteTranslation(postId)).toBe(true);
+  expect(await deleteTranslation(postId, '다른 버전')).toBe(false);
+  const { version } = (await selectEnglishVersion(postId))!.english!;
+  expect(await deleteTranslation(postId, version)).toBe(true);
 
   expect(await db.select().from(postTranslations)).toEqual([]);
   expect(await db.select().from(postTranslationTags)).toEqual([]);

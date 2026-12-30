@@ -20,7 +20,7 @@ export function PostRow({ post }: Props) {
   const href = isDraft ? `/admin/posts/${post.id}/edit` : `/posts/${post.slug}`;
 
   return (
-    <li className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl border p-4 sm:flex-nowrap">
+    <li className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl border p-4 lg:flex-nowrap">
       <div className="bg-muted text-muted-foreground relative flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-xl text-xs sm:size-20">
         {post.thumbnailUrl ? (
           <Image
@@ -98,7 +98,7 @@ export function PostRow({ post }: Props) {
         </p>
       </div>
 
-      <div className="flex w-full shrink-0 items-center justify-end gap-3 sm:w-auto">
+      <div className="flex w-full shrink-0 items-center justify-end gap-3 lg:w-auto">
         <PostActionsCellAction
           postId={post.id}
           postTitle={post.title}

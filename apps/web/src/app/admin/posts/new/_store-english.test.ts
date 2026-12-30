@@ -160,6 +160,30 @@ describe('영어판 저장', () => {
     expect(store().english).toMatchObject({ seen: ['v2', 'k2'] });
   });
 
+  it('답을 기다리는 사이 다시 열 때 서버가 준 새 내용을 아는 것으로 세지 않는다', async () => {
+    const answer = deferred<Saved>();
+    vi.mocked(saveTranslation).mockReturnValueOnce(answer.promise);
+    store().setTitle('Mine');
+    const leaving = store().submitPost('save');
+    await vi.waitFor(() => expect(saveTranslation).toHaveBeenCalled());
+
+    // 그 사이 Writer가 고친 글이 내려오지만 화면에는 보낸 내용이 보인다
+    store().initializePost({
+      ...english,
+      title: theirs.title,
+      english: { isSaved: true, seen: theirs.seen },
+    });
+    expect(store().title).toBe('Mine');
+    answer.resolve(conflicted);
+    await leaving;
+    await store().submitPost('save');
+
+    expect(sent()[1].seen).toEqual([
+      'v1',
+      getContentKey({ ...english, title: 'Mine' }),
+    ]);
+  });
+
   it('같은 글의 한국어판을 열면 답을 기다리는 영어판의 내용을 넣지 않는다', async () => {
     const response = deferred<Saved>();
     vi.mocked(saveTranslation).mockReturnValueOnce(response.promise);
@@ -289,6 +313,21 @@ describe('초안으로 되돌리기와 영어판 지우기', () => {
 
     expect(selectIsDirty(store())).toBe(false);
     expect(store().english).toMatchObject({ isSaved: false, seen: [] });
+  });
+
+  it('지울 때 이 화면이 아는 표시를 보내고, 다른 곳에서 바뀌었으면 저장 줄에서 고르게 한다', async () => {
+    vi.mocked(removeTranslation).mockResolvedValue({
+      success: false,
+      error: '영어판이 다른 곳에서 바뀌어 지우지 않았습니다',
+      conflict: theirs,
+    });
+    expect((await store().removeEnglish()).success).toBe(false);
+
+    expect(removeTranslation).toHaveBeenCalledWith(1, ['v1']);
+    expect(store()).toMatchObject({
+      saveError: '영어판이 다른 곳에서 바뀌어 지우지 않았습니다',
+      english: { isSaved: true, conflict: theirs },
+    });
   });
 
   it('거절되거나 답이 끊기면 그대로 두고 까닭을 돌려준다', async () => {

@@ -236,12 +236,16 @@ export async function updateTranslationStatus(
 }
 
 /**
- * 영어판과 그 태그 연결을 지운다. 글, 댓글, 사진 기록은 남는다. 지운 것이 있으면 true.
+ * 영어판이 읽은 버전 그대로일 때만 그 태그 연결과 함께 지운다. 글, 댓글, 사진 기록은 남는다.
+ * 지운 것이 있으면 true.
  */
-export async function deleteTranslation(postId: number): Promise<boolean> {
+export async function deleteTranslation(
+  postId: number,
+  version: string
+): Promise<boolean> {
   const deleted = await db
     .delete(postTranslations)
-    .where(isEnglishOf(postId))
+    .where(and(isEnglishOf(postId), eq(translationVersion, version)))
     .returning({ id: postTranslations.id });
 
   return deleted.length > 0;

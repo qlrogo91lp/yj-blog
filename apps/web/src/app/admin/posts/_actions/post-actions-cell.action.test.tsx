@@ -1,3 +1,4 @@
+import type { ComponentProps } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import { removePost } from '../_services/remove-post';
@@ -5,6 +6,18 @@ import { PostActionsCellAction } from './post-actions-cell.action';
 
 vi.mock('../_services/remove-post', () => ({
   removePost: vi.fn(async () => ({ success: true })),
+}));
+
+vi.mock('next/link', () => ({
+  default: ({
+    children,
+    prefetch,
+    ...props
+  }: ComponentProps<'a'> & { prefetch?: boolean }) => (
+    <a {...props} data-prefetch={prefetch}>
+      {children}
+    </a>
+  ),
 }));
 
 const view = (englishStatus: 'draft' | 'published' | null) =>
@@ -41,6 +54,10 @@ it('영어판이 있으면 연필에서 언어판을 고르고, 발행 중이면
     ['영어판 고치기', '/admin/posts/1/edit/en'],
     ['영어 글 보기', '/en/posts/post'],
   ]);
+  // 미리 읽는 중에 영어판을 내리면 내린 글이 계속 열릴 수 있다
+  expect(
+    screen.getByRole('menuitem', { name: '영어 글 보기' })
+  ).toHaveAttribute('data-prefetch', 'false');
   unmount();
 
   view('draft');

@@ -258,7 +258,7 @@ describe('saveTranslation', () => {
 
   it('다른 곳에서 지운 영어판을 다시 만들지 않는다', async () => {
     const known = await create();
-    await deleteTranslation(postId);
+    await deleteTranslation(postId, (await readEnglish())!.version);
 
     expect(await save(known)).toEqual({
       success: false,

@@ -1,4 +1,5 @@
 import { revalidateTag } from 'next/cache';
+import { after } from 'next/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { updatePostStatus } from '@/db/queries/posts';
 import { editPostStatus } from './edit-post-status';
@@ -9,6 +10,7 @@ vi.mock('@clerk/nextjs/server', () => ({
   auth: vi.fn(async () => ({ userId: authState.userId })),
 }));
 
+vi.mock('next/server', () => ({ after: vi.fn() }));
 vi.mock('next/cache', () => ({
   revalidateTag: vi.fn(),
   revalidatePath: vi.fn(),
@@ -54,6 +56,15 @@ describe('editPostStatus', () => {
     for (const tag of ['posts', 'series', 'tags']) {
       expect(revalidateTag).toHaveBeenCalledWith(tag, { expire: 0 });
     }
+  });
+
+  it('내릴 때만 나중에 캐시를 한 번 더 비운다', async () => {
+    vi.mocked(after).mockClear();
+    await editPostStatus(7, 'published');
+    expect(after).not.toHaveBeenCalled();
+
+    await editPostStatus(7, 'draft');
+    expect(after).toHaveBeenCalledOnce();
   });
 
   it('정의되지 않은 상태값이면 실패한다', async () => {

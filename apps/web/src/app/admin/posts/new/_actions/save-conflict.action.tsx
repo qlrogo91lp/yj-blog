@@ -28,6 +28,8 @@ export function SaveConflictAction() {
   const isSaving = useNewPostStore((s) => s.saveStatus === 'saving');
   const conflict = useNewPostStore((s) => s.english?.conflict ?? null);
   const isOpen = useNewPostStore((s) => s.english?.isConflictOpen ?? false);
+  /** 저장하지 않았는지 지우지 않았는지. 서버가 준 문장 그대로다 */
+  const reason = useNewPostStore((s) => s.saveError);
   const closeConflict = useNewPostStore((s) => s.closeConflict);
   const openSavedDraft = useNewPostStore((s) => s.openSavedDraft);
   const keepMyDraft = useNewPostStore((s) => s.keepMyDraft);
@@ -54,8 +56,10 @@ export function SaveConflictAction() {
         <DialogHeader>
           <DialogTitle>영어판이 다른 곳에서 바뀌었습니다</DialogTitle>
           <DialogDescription>
-            덮어쓰지 않으려고 저장하지 않았습니다. 고르지 않은 글은 사라지니,
-            필요한 부분은 창을 닫고 먼저 복사해 두세요.
+            {reason}. 고르지 않은 글은 사라지니, 필요한 부분은 창을 닫고 먼저
+            복사해 두세요.
+            {conflict.status === 'published' &&
+              ' 공개 중인 영어판이라, 내 글로 저장하면 블로그에 바로 공개됩니다.'}
           </DialogDescription>
         </DialogHeader>
         <Choice
