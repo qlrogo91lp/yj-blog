@@ -2,7 +2,7 @@ import { DeleteObjectsCommand, S3Client } from '@aws-sdk/client-s3';
 
 /**
  * Cloudflare R2 클라이언트 (서버 전용).
- * upload-image / save-post(고아 정리) / remove-post가 공유한다.
+ * 사진 업로드(관리자, 봇)와 remove-post가 공유한다.
  */
 export const r2 = new S3Client({
   region: 'auto',

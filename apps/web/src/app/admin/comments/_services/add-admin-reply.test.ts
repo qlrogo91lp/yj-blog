@@ -1,3 +1,4 @@
+import { revalidateTag } from 'next/cache';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { addAdminReply } from './add-admin-reply';
 
@@ -20,12 +21,13 @@ vi.mock('@/db/queries/comments', () => ({
   selectCommentEmail: (...args: unknown[]) => selectCommentEmailMock(...args),
 }));
 
-const selectPostBySlugMock = vi.fn(async (..._args: unknown[]) => ({
+const selectPostByIdMock = vi.fn(async (..._args: unknown[]) => ({
   id: 1,
   title: '테스트 글',
+  slug: 'my-post',
 }));
 vi.mock('@/db/queries/posts', () => ({
-  selectPostBySlug: (...args: unknown[]) => selectPostBySlugMock(...args),
+  selectPostById: (...args: unknown[]) => selectPostByIdMock(...args),
 }));
 
 const getBlogSettingsMock = vi.fn(
@@ -49,7 +51,7 @@ describe('addAdminReply', () => {
     insertCommentMock.mockClear();
     selectCommentEmailMock.mockReset();
     selectCommentEmailMock.mockResolvedValue(null);
-    selectPostBySlugMock.mockClear();
+    selectPostByIdMock.mockClear();
     getBlogSettingsMock.mockClear();
     sendReplyNotificationMock.mockClear();
   });
@@ -81,6 +83,14 @@ describe('addAdminReply', () => {
         isAuthor: true,
       })
     );
+  });
+
+  it('댓글 캐시를 바로 만료시킨다', async () => {
+    vi.mocked(revalidateTag).mockClear();
+    await addAdminReply(1, 'my-post', 10, { content: '답글입니다' });
+    expect(vi.mocked(revalidateTag).mock.calls).toEqual([
+      ['comments', { expire: 0 }],
+    ]);
   });
 
   it('블로그 설정이 없으면 작성자명을 "운영자"로 대체한다', async () => {

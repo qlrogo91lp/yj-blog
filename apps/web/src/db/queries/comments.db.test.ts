@@ -1,8 +1,13 @@
+import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '@/db';
 import { comments, posts } from '@/db/schema';
 import type { Comment, CommentView } from '@/types';
-import { getAllCommentsForAdmin, selectCommentsByPostId } from './comments';
+import {
+  getAllCommentsForAdmin,
+  selectCommentsByPostId,
+  softDeleteComment,
+} from './comments';
 
 vi.mock('next/cache', () => ({ unstable_cache: (fn: unknown) => fn }));
 
@@ -73,6 +78,39 @@ describe('댓글 목록은 화면에서 쓰는 값만 담는다', () => {
       ],
       total: 1,
     });
+  });
+
+  it('지운 댓글은 표시에 필요한 값만 담고, 답글은 그대로 담는다', async () => {
+    await softDeleteComment(rootId);
+    const blank = { ...view(rootId, ''), content: '', isDeleted: true };
+
+    expect(await selectCommentsByPostId(postId)).toStrictEqual([
+      { ...blank, replies: [{ ...view(replyId, '답글'), replies: [] }] },
+    ]);
+    expect((await getAllCommentsForAdmin()).comments).toStrictEqual([
+      {
+        ...blank,
+        postTitle: '제목',
+        postSlug: 'post',
+        replies: [view(replyId, '답글')],
+      },
+    ]);
+  });
+
+  it('지운 답글도 같다. 작성자 여부는 답변 완료를 정하는 관리자 목록에만 남는다', async () => {
+    await db
+      .update(comments)
+      .set({ isAuthor: true })
+      .where(eq(comments.id, replyId));
+    await softDeleteComment(replyId);
+    const blank = { ...view(replyId, ''), content: '', isDeleted: true };
+
+    expect(await selectCommentsByPostId(postId)).toStrictEqual([
+      { ...view(rootId, '댓글'), replies: [{ ...blank, replies: [] }] },
+    ]);
+    expect((await getAllCommentsForAdmin()).comments[0].replies).toStrictEqual([
+      { ...blank, isAuthor: true },
+    ]);
   });
 
   it('DB 행을 그대로 화면에 넘기면 타입 오류가 난다', () => {
