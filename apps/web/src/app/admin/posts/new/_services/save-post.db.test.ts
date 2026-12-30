@@ -16,11 +16,6 @@ vi.mock('next/cache', () => ({
   revalidatePath: vi.fn(),
 }));
 
-vi.mock('@/lib/r2', () => ({
-  deleteR2Objects: vi.fn(async () => undefined),
-  r2PublicUrl: '',
-}));
-
 vi.mock('@/db', async () => {
   const { createTestDb } = await import('@/test/test-db');
   return { db: await createTestDb() };
