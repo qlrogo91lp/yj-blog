@@ -56,11 +56,14 @@ describe('GalleryNodeView', () => {
     });
   });
 
-  it('두 번 누르기의 두 번째 누름으로는 지워지지 않는다', () => {
+  it('두 번 누르기의 두 번째 누름으로는 지워지지 않는다', async () => {
     const { updateAttributes } = setup();
     const [button] = screen.getAllByRole('button', { name: '슬라이드 삭제' });
     fireEvent.click(button, { detail: 2 });
+    // iPhone은 두 번째 두드림도 detail이 1이다
+    fireEvent.click(button, { detail: 1 });
     expect(updateAttributes).not.toHaveBeenCalled();
+    await new Promise((resolve) => setTimeout(resolve, 450));
     fireEvent.click(button, { detail: 1 });
     expect(updateAttributes).toHaveBeenCalledWith({
       images: [images[1], images[2]],

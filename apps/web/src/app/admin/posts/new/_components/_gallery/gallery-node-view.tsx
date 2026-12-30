@@ -56,7 +56,7 @@ export function GalleryNodeView({
           <figure key={`${image.uploadId ?? image.src}-${index}`}>
             <div
               data-photo-id={image.uploadId}
-              className="relative scroll-mt-28 scroll-mb-18"
+              className="relative isolate scroll-mt-28 scroll-mb-18"
             >
               {/* 누르는 순간 뜨는 버튼과 도구가 사진 끌기를 막지 않게, 사진 뒤에 두고 누르는 동안 비켜 준다 */}
               <PhotoImage

@@ -3,8 +3,9 @@
 import type { Editor } from '@tiptap/core';
 import { Check, CircleAlert, LoaderCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useFollowUpPress } from '../_hooks/useFollowUpPress';
 import type { Photo } from '../_utils/photo-state';
-import { retryPhoto } from '../_utils/upload-photos';
+import { focusEditor, retryPhoto } from '../_utils/upload-photos';
 
 type Props = {
   editor: Editor;
@@ -25,6 +26,8 @@ export function PhotoStatusAction({
   photo,
   onRemove,
 }: Props) {
+  const isFollowUpPress = useFollowUpPress();
+
   if (photo.status === 'failed') {
     // 누르면 버튼이 사라지므로 포커스를 본문으로 돌려준다
     return (
@@ -47,7 +50,7 @@ export function PhotoStatusAction({
             className={buttonClassName}
             onClick={() => {
               retryPhoto(editor, uploadId);
-              editor.view.focus();
+              focusEditor(editor);
             }}
           >
             다시 시도
@@ -57,9 +60,9 @@ export function PhotoStatusAction({
             className={cn(buttonClassName, 'text-destructive')}
             onClick={(e) => {
               // 묶음에서 두 번 누르면 그 자리로 온 다음 사진까지 지워진다
-              if (e.detail > 1) return;
+              if (isFollowUpPress(e)) return;
               onRemove();
-              editor.view.focus();
+              focusEditor(editor);
             }}
           >
             지우기

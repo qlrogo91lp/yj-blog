@@ -444,17 +444,62 @@ describe('올리지 못하면', () => {
     expect(editor.view.dom.querySelectorAll('figure')).toHaveLength(2);
   });
 
-  it('묶음에서 "지우기"를 두 번 눌러도 다음 사진은 남는다', async () => {
-    await paste(['a.png', 'b.png', 'c.png'].map((n) => photoFile(n)));
-    for (const i of [0, 1, 2]) await requests[i].fail();
-    const removeButton = () =>
-      screen.getAllByRole('button', { name: '지우기' })[0];
-    fireEvent.click(removeButton(), { detail: 1 });
-    await settle();
-    fireEvent.click(removeButton(), { detail: 2 });
-    await settle();
+  // iPhone은 두 번째 두드림도 detail이 1이다
+  it.each([2, 1])(
+    '묶음에서 "지우기"를 두 번 눌러도(두 번째 detail %i) 다음 사진은 남는다',
+    async (detail) => {
+      await paste(['a.png', 'b.png', 'c.png'].map((n) => photoFile(n)));
+      for (const i of [0, 1, 2]) await requests[i].fail();
+      await act(() => new Promise((resolve) => setTimeout(resolve, 450)));
+      const removeButton = () =>
+        screen.getAllByRole('button', { name: '지우기' })[0];
+      fireEvent.click(removeButton(), { detail: 1 });
+      await settle();
+      fireEvent.click(removeButton(), { detail });
+      await settle();
+      expect(editor.view.dom.querySelectorAll('figure')).toHaveLength(2);
+    }
+  );
+
+  it('따로 넣은 사진이 붙어 있어도 "지우기"를 두 번 두드리면 한 장만 지워진다', async () => {
+    for (const [i, name] of ['a.png', 'b.png', 'c.png'].entries()) {
+      await paste([photoFile(name)]);
+      await requests[i].fail();
+    }
+    expect(outline()).toEqual(['앞 글', 'image', 'image', 'image', '뒷글']);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 450)));
+    const press = async (detail: number) => {
+      fireEvent.click(screen.getAllByRole('button', { name: '지우기' })[0], {
+        detail,
+      });
+      await settle();
+    };
+    // 아래 사진의 버튼은 새로 뜨지 않고 그 자리로 올라온다
+    await press(1);
+    await press(1);
     expect(editor.view.dom.querySelectorAll('figure')).toHaveLength(2);
+    // 키보드는 거르지 않는다
+    await press(0);
+    expect(editor.view.dom.querySelectorAll('figure')).toHaveLength(1);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 450)));
+    await press(1);
+    expect(editor.view.dom.querySelectorAll('figure')).toHaveLength(0);
   });
+
+  it.each(['다시 시도', '지우기'])(
+    '묶음을 고른 채 "%s"를 누르고 이어 써도 묶음이 남는다',
+    async (name) => {
+      await paste(['a.png', 'b.png', 'c.png'].map((n) => photoFile(n)));
+      for (const i of [0, 1, 2]) await requests[i].fail();
+      act(() => void editor.commands.setNodeSelection(5));
+      expect(editor.isActive('gallery')).toBe(true);
+      fireEvent.click(screen.getAllByRole('button', { name })[0]);
+      await settle();
+      const { state, view } = editor;
+      act(() => view.dispatch(state.tr.insertText('이어 쓴 글')));
+      expect(outline()).toEqual(['앞 글', 'gallery', '이어 쓴 글뒷글']);
+    }
+  );
 
   it('공개된 글의 "완료"는 저장만 하고 글 화면으로 옮기지 않는다', async () => {
     open({ status: 'published' as 'draft' });

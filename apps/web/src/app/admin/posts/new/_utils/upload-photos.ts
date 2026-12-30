@@ -1,6 +1,6 @@
 import type { Editor } from '@tiptap/core';
 import { Fragment, Slice } from '@tiptap/pm/model';
-import { Selection, type Transaction } from '@tiptap/pm/state';
+import { NodeSelection, Selection, type Transaction } from '@tiptap/pm/state';
 import { dropPoint } from '@tiptap/pm/transform';
 import { toast } from 'sonner';
 import { useNewPostStore } from '../_store';
@@ -67,6 +67,15 @@ export function scrollToPhoto(editor: Editor, id: string) {
   const photo = editor.view.dom.querySelector(`[data-photo-id="${id}"]`);
   photo?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   return photo;
+}
+
+/** 본문에 포커스를 준다. 사진을 고른 채면 이어 친 글자가 사진을 지우므로 커서를 사진 뒤로 옮긴다 */
+export function focusEditor({ state, view }: Editor) {
+  if (state.selection instanceof NodeSelection) {
+    const after = Selection.findFrom(state.selection.$to, 1, true);
+    if (after) view.dispatch(state.tr.setSelection(after));
+  }
+  view.focus();
 }
 
 /** 넣을 수 있는 사진만 연다. 뺀 사진은 알린다 */
