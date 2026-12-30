@@ -183,6 +183,15 @@
     scrollbar-width: thin;
     scrollbar-color: var(--border) transparent;
   }
+  /*
+   * 창·셀렉트가 열리면 Radix가 스크롤을 잠그며 막대 폭만큼 body에 margin-right를 준다.
+   * 위 scrollbar-gutter가 이미 그 자리를 남겨 두므로, 두 번 비우면 화면이 좌우로 흔들린다.
+   */
+  @supports (scrollbar-gutter: stable) {
+    body[data-scroll-locked] {
+      margin-right: 0 !important;
+    }
+  }
   html::-webkit-scrollbar {
     width: 6px;
   }
