@@ -56,6 +56,17 @@ describe('GalleryNodeView', () => {
     });
   });
 
+  it('두 번 누르기의 두 번째 누름으로는 지워지지 않는다', () => {
+    const { updateAttributes } = setup();
+    const [button] = screen.getAllByRole('button', { name: '슬라이드 삭제' });
+    fireEvent.click(button, { detail: 2 });
+    expect(updateAttributes).not.toHaveBeenCalled();
+    fireEvent.click(button, { detail: 1 });
+    expect(updateAttributes).toHaveBeenCalledWith({
+      images: [images[1], images[2]],
+    });
+  });
+
   it('마지막 1장을 삭제하면 노드를 통째로 지운다', () => {
     const { deleteNode, updateAttributes } = setup({
       node: { attrs: { images: [images[0]] } },

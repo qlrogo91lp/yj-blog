@@ -37,6 +37,8 @@ let requests: {
   name: string;
   succeed: () => Promise<void>;
   fail: (error?: string) => Promise<void>;
+  /** 제한 시간이 지나 끊는다 */
+  timeOut: () => Promise<void>;
 }[];
 
 function CaptureEditor({ onEditor }: { onEditor: (editor: Editor) => void }) {
@@ -125,7 +127,7 @@ beforeEach(() => {
     .mockReset()
     .mockImplementation(
       (file, postId) =>
-        new Promise((resolve) => {
+        new Promise((resolve, reject) => {
           const answer = async (value: Parameters<typeof resolve>[0]) => {
             resolve(value);
             await settle();
@@ -134,6 +136,10 @@ beforeEach(() => {
             name: file.name,
             succeed: () => answer({ url: url(file.name), postId: postId ?? 1 }),
             fail: (error = '업로드에 실패했습니다') => answer({ error }),
+            timeOut: async () => {
+              reject(new DOMException('aborted', 'AbortError'));
+              await settle();
+            },
           });
         })
     );
@@ -254,6 +260,30 @@ describe('사진을 넣으면', () => {
   });
 });
 
+describe('감싼 글의 끝에 넣으면', () => {
+  it.each([
+    ['인용문', '<blockquote><p>앞 글</p></blockquote>', 'blockquote'],
+    [
+      '목록의 마지막 항목',
+      '<ul><li><p>항목</p></li><li><p>앞 글</p></li></ul>',
+      'listItem',
+    ],
+    [
+      '표 칸',
+      '<table><tbody><tr><td><p>앞 글</p></td><td><p>옆</p></td></tr></tbody></table>',
+      'tableCell',
+    ],
+  ])('%s 안에서 이어 쓴다', async (_, html, wrapper) => {
+    open({ content: `${html}<p>뒷글</p>` });
+    await paste([photoFile('a.png')]);
+    act(() => void editor.commands.insertContent('이어 쓴 글'));
+    const { $from } = editor.state.selection;
+    expect($from.parent.textContent).toBe('이어 쓴 글');
+    expect($from.node(-1).type.name).toBe(wrapper);
+    expect($from.node(-1).textContent).toBe('앞 글이어 쓴 글');
+  });
+});
+
 describe('끌어 놓으면', () => {
   const drop = async (pos: number) => {
     act(() => void editor.commands.setTextSelection(1));
@@ -361,6 +391,39 @@ describe('올리지 못하면', () => {
     expect(screen.queryByText(/못 올린 사진/)).not.toBeInTheDocument();
   });
 
+  it.each(['다시 시도', '지우기'])(
+    '"%s"를 누른 뒤 이어서 쓸 수 있다',
+    async (name) => {
+      await paste([photoFile('a.png')]);
+      await requests[0].fail();
+      const failedButton = screen.getByRole('button', {
+        name: '못 올린 사진 1장',
+      });
+      failedButton.focus();
+      fireEvent.click(failedButton);
+      expect(screen.getByRole('button', { name: '다시 시도' })).toHaveFocus();
+
+      const button = screen.getByRole('button', { name });
+      button.focus();
+      fireEvent.click(button);
+      await settle();
+      expect(editor.view.dom).toHaveFocus();
+    }
+  );
+
+  it('답이 없어 끊으면 뒤의 사진을 기다리지 않고 저장한다', async () => {
+    await paste(['a.png', 'b.png', 'c.png'].map((n) => photoFile(n)));
+    let saving!: Promise<unknown>;
+    act(() => void (saving = store().submitPost('save')));
+    await requests[0].timeOut();
+    await act(async () => void (await saving));
+    expect(requests).toHaveLength(1);
+    expect(savedContent()).toBe(body);
+    expect(
+      screen.getByRole('button', { name: '못 올린 사진 3장' })
+    ).toBeInTheDocument();
+  });
+
   it('묶음에서는 그 사진만 남고, 저장하면 그 사진만 빠진다', async () => {
     await paste(['a.png', 'b.png', 'c.png'].map((n) => photoFile(n)));
     await requests[0].succeed();
@@ -372,10 +435,24 @@ describe('올리지 못하면', () => {
     expect(savedContent()).toContain(url('a.png'));
     expect(savedContent()).toContain(url('c.png'));
     expect(savedContent().match(/<img/g)).toHaveLength(2);
+    // 저장한 뒤에도 못 올린 사진은 화면에만 있다. 나갈 때 묻는다
+    expect(selectHasUnsaved(store())).toBe(true);
 
     fireEvent.click(screen.getByRole('button', { name: '지우기' }));
     await settle();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(editor.view.dom.querySelectorAll('figure')).toHaveLength(2);
+  });
+
+  it('묶음에서 "지우기"를 두 번 눌러도 다음 사진은 남는다', async () => {
+    await paste(['a.png', 'b.png', 'c.png'].map((n) => photoFile(n)));
+    for (const i of [0, 1, 2]) await requests[i].fail();
+    const removeButton = () =>
+      screen.getAllByRole('button', { name: '지우기' })[0];
+    fireEvent.click(removeButton(), { detail: 1 });
+    await settle();
+    fireEvent.click(removeButton(), { detail: 2 });
+    await settle();
     expect(editor.view.dom.querySelectorAll('figure')).toHaveLength(2);
   });
 

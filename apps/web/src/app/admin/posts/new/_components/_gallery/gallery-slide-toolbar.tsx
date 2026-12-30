@@ -95,7 +95,11 @@ export function GallerySlideToolbar({
       <button
         type="button"
         aria-label="슬라이드 삭제"
-        onClick={onDelete}
+        // 두 번 누르기의 두 번째가 그 자리에 뜬 이 버튼에 와도 지우지 않는다
+        onClick={(e) => {
+          if (e.detail > 1) return;
+          onDelete();
+        }}
         className="flex size-10 items-center justify-center rounded-md text-destructive hover:bg-destructive/10 cursor-pointer"
       >
         <Trash2 size={20} />

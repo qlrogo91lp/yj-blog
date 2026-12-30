@@ -32,7 +32,10 @@ export function SaveStatusAction() {
   const hasFailedPhoto = failedPhotoCount > 0 && !isSaving;
   const handleFailedClick = () => {
     const [firstId] = selectFailedPhotoIds(useNewPostStore.getState());
-    if (editor && firstId) scrollToPhoto(editor, firstId);
+    if (!editor || !firstId) return;
+    scrollToPhoto(editor, firstId)
+      ?.querySelector('button')
+      ?.focus({ preventScroll: true });
   };
 
   return (

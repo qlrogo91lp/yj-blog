@@ -26,6 +26,7 @@ export function PhotoStatusAction({
   onRemove,
 }: Props) {
   if (photo.status === 'failed') {
+    // 누르면 버튼이 사라지므로 포커스를 본문으로 돌려준다
     return (
       <div
         role="alert"
@@ -44,14 +45,22 @@ export function PhotoStatusAction({
           <button
             type="button"
             className={buttonClassName}
-            onClick={() => retryPhoto(editor, uploadId)}
+            onClick={() => {
+              retryPhoto(editor, uploadId);
+              editor.view.focus();
+            }}
           >
             다시 시도
           </button>
           <button
             type="button"
             className={cn(buttonClassName, 'text-destructive')}
-            onClick={onRemove}
+            onClick={(e) => {
+              // 묶음에서 두 번 누르면 그 자리로 온 다음 사진까지 지워진다
+              if (e.detail > 1) return;
+              onRemove();
+              editor.view.focus();
+            }}
           >
             지우기
           </button>

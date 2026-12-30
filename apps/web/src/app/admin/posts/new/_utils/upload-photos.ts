@@ -64,9 +64,9 @@ export function retryPhoto(editor: Editor, id: string) {
 /** 사진이 화면 밖에 있으면 보이는 곳까지 옮긴다. 묶음이면 옆으로도 넘긴다 */
 export function scrollToPhoto(editor: Editor, id: string) {
   if (editor.isDestroyed) return;
-  editor.view.dom
-    .querySelector(`[data-photo-id="${id}"]`)
-    ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  const photo = editor.view.dom.querySelector(`[data-photo-id="${id}"]`);
+  photo?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  return photo;
 }
 
 /** 넣을 수 있는 사진만 연다. 뺀 사진은 알린다 */
@@ -201,7 +201,8 @@ function placeCursorAfter(tr: Transaction, uploadId: string) {
   const $end = tr.doc.resolve(end);
   const paragraph = tr.doc.type.schema.nodes.paragraph;
   if (
-    !Selection.findFrom($end, 1, true) &&
+    // 인용문·목록·표 칸 끝이면 커서가 그 밖으로 나가지 않게 빈 줄을 만든다
+    !$end.nodeAfter &&
     $end.parent.canReplaceWith($end.index(), $end.index(), paragraph)
   ) {
     tr.insert(end, paragraph.create());

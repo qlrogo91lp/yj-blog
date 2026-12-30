@@ -52,7 +52,7 @@ export function ImageNodeView({
         data-photo-id={uploadId ?? undefined}
         style={frameStyle}
         className={cn(
-          'relative max-w-full scroll-mt-28 scroll-mb-18',
+          'relative isolate max-w-full scroll-mt-28 scroll-mb-18',
           size === 'full' ? 'w-full' : 'w-fit',
           align !== 'left' && 'ml-auto',
           align !== 'right' && 'mr-auto'
