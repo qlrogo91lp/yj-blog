@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { TagSummary } from '@/types';
 import { EditorToolbarAction } from '../_actions/editor-toolbar.action';
+import { OutsideCoverAction } from '../_actions/outside-cover.action';
 import { SaveConflictAction } from '../_actions/save-conflict.action';
 import { SeoSectionAction } from '../_actions/seo-section.action';
 import { TagSelectorAction } from '../_actions/tag-selector.action';
@@ -47,6 +48,7 @@ export function PostEditor({
           {classification}
           <TagSelectorAction allTags={allTags} placeholder={tagPlaceholder} />
           <TitleInputAction />
+          <OutsideCoverAction />
           <div className="mt-4 flex-1">
             <WysiwygEditorAction />
           </div>
