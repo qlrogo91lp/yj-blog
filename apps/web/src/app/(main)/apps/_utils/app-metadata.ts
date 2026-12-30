@@ -23,6 +23,8 @@ type AppMetadataInput = {
   title: string;
   description: string;
   ogImage: AppImage;
+  /** 페이지 본문의 언어 */
+  locale?: 'en_US' | 'ko_KR';
 };
 
 /**
@@ -36,6 +38,7 @@ export function buildAppMetadata({
   title,
   description,
   ogImage,
+  locale = 'en_US',
 }: AppMetadataInput): Metadata {
   const path = appPath(slug);
 
@@ -51,7 +54,7 @@ export function buildAppMetadata({
       description,
       url: path,
       siteName: SITE_NAME,
-      locale: 'en_US',
+      locale,
       type: 'website',
       images: [
         {

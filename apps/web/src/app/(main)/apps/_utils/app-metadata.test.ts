@@ -34,4 +34,8 @@ describe('buildAppMetadata', () => {
       images: ['/sample/og.png'],
     });
   });
+
+  it('본문 언어를 따로 주지 않으면 영어로 알린다', () => {
+    expect(metadata.openGraph).toMatchObject({ locale: 'en_US' });
+  });
 });

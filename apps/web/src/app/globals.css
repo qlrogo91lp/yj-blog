@@ -35,6 +35,12 @@
   --color-haruchi-orange: #ff9500;
   --color-haruchi-on-orange: #1c1200;
   --color-haruchi-cardio: #8cb4e8;
+  --color-hanjan-bg: #0d0d0d;
+  --color-hanjan-raised: #1a1a1a;
+  --color-hanjan-fg: #f5f5f5;
+  --color-hanjan-muted: #a8a8a8;
+  --color-hanjan-amber: #ffcc00;
+  --color-hanjan-on-amber: #1a1400;
 }
 
 @custom-variant dark (&:is(.dark *));
@@ -195,3 +201,4 @@
 @import '../styles/ralli.css';
 @import '../styles/haruchi-fit.css';
 @import '../styles/golf-counter.css';
+@import '../styles/hanjan.css';

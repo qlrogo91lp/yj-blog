@@ -51,6 +51,8 @@ for (const width of [390, 375]) {
       '/apps/haruchi-fit',
       '/apps/ralli',
       '/apps/golf-counter',
+      '/apps/hanjan',
+      '/apps/hanjan/privacy',
     ]) {
       test(`${path}가 옆으로 넘치지 않는다`, async ({ page }) => {
         await page.goto(path);

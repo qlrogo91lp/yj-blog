@@ -1,0 +1,12 @@
+/*
+ * 이 페이지의 바탕은 사이트 설정과 상관없이 늘 어둡다. 사이트 공통인 저작권 줄과,
+ * 반투명한 메뉴 줄 뒤로 비치는 body 색을 이 페이지에서만 맞춘다.
+ */
+body:has(#hanjan) {
+  background: var(--color-hanjan-bg);
+}
+
+main:has(#hanjan) + footer {
+  --muted-foreground: var(--color-hanjan-muted);
+  --border: transparent;
+}
