@@ -75,7 +75,7 @@ describe('addAdminReply', () => {
     const result = await addAdminReply(1, 'my-post', 10, {
       content: '답글입니다',
     });
-    expect(result).toEqual({ success: true });
+    expect(result).toEqual({ success: true, isMailSkipped: false });
     expect(insertCommentMock).toHaveBeenCalledWith(
       expect.objectContaining({
         postId: 1,
@@ -118,6 +118,16 @@ describe('addAdminReply', () => {
     selectReplyTargetMock.mockResolvedValue({ email: null, locale: 'ko' });
     await addAdminReply(1, 'my-post', 10, { content: '답글입니다' });
     expect(sendReplyNotificationMock).not.toHaveBeenCalled();
+  });
+
+  it('답하는 댓글을 찾지 못해도 한국어 답글로 저장한다', async () => {
+    expect(
+      await addAdminReply(1, 'my-post', 10, { content: '답글입니다' })
+    ).toMatchObject({ success: true });
+    expect(insertCommentMock).toHaveBeenCalledWith(
+      expect.objectContaining({ locale: 'ko' })
+    );
+    expect(selectPublicPostMock).toHaveBeenCalledWith(1, 'ko');
   });
 
   it('DB 저장 중 예외가 발생하면 실패를 반환한다', async () => {
