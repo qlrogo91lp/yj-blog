@@ -13,12 +13,13 @@ vi.mock('next/cache', () => ({
 }));
 
 const insertCommentMock = vi.fn(async (..._args: unknown[]) => ({ id: 1 }));
-const selectCommentEmailMock = vi.fn(
-  async (..._args: unknown[]) => null as { email: string | null } | null
+const selectReplyTargetMock = vi.fn(
+  async (..._args: unknown[]) =>
+    undefined as { email: string | null; locale: string } | undefined
 );
 vi.mock('@/db/queries/comments', () => ({
   insertComment: (...args: unknown[]) => insertCommentMock(...args),
-  selectCommentEmail: (...args: unknown[]) => selectCommentEmailMock(...args),
+  selectReplyTarget: (...args: unknown[]) => selectReplyTargetMock(...args),
 }));
 
 const selectPublicPostMock = vi.fn(async (..._args: unknown[]) => ({
@@ -50,8 +51,8 @@ describe('addAdminReply', () => {
   beforeEach(() => {
     authState.userId = 'user_test';
     insertCommentMock.mockClear();
-    selectCommentEmailMock.mockReset();
-    selectCommentEmailMock.mockResolvedValue(null);
+    selectReplyTargetMock.mockReset();
+    selectReplyTargetMock.mockResolvedValue(undefined);
     selectPublicPostMock.mockClear();
     getBlogSettingsMock.mockClear();
     sendReplyNotificationMock.mockClear();
@@ -103,7 +104,10 @@ describe('addAdminReply', () => {
   });
 
   it('부모 댓글에 이메일이 있으면 답글 알림 이메일을 보낸다', async () => {
-    selectCommentEmailMock.mockResolvedValue({ email: 'parent@example.com' });
+    selectReplyTargetMock.mockResolvedValue({
+      email: 'parent@example.com',
+      locale: 'ko',
+    });
     await addAdminReply(1, 'my-post', 10, { content: '답글입니다' });
     expect(sendReplyNotificationMock).toHaveBeenCalledWith(
       expect.objectContaining({ to: 'parent@example.com' })
@@ -111,7 +115,7 @@ describe('addAdminReply', () => {
   });
 
   it('부모 댓글에 이메일이 없으면 알림을 보내지 않는다', async () => {
-    selectCommentEmailMock.mockResolvedValue({ email: null });
+    selectReplyTargetMock.mockResolvedValue({ email: null, locale: 'ko' });
     await addAdminReply(1, 'my-post', 10, { content: '답글입니다' });
     expect(sendReplyNotificationMock).not.toHaveBeenCalled();
   });

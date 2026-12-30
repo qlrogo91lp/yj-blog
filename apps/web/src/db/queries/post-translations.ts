@@ -120,10 +120,13 @@ export const selectIsEnglishPublished = unstable_cache(
 
 /**
  * 방문자가 열 수 있는 글의 제목과 언어판. 댓글을 받을지와 알림에 쓸 제목, 주소를 정한다.
- * 한국어판이 공개돼 있으면 한국어판, 영어판만 공개돼 있으면 영어판이고, 둘 다 아니면 null이다.
+ * preferred 언어판이 공개돼 있으면 그것, 아니면 공개된 다른 언어판이고, 둘 다 비공개이면 null이다.
  * 공개하지 않은 언어판의 제목은 돌려주지 않는다.
  */
-export async function selectPublicPost(postId: number): Promise<{
+export async function selectPublicPost(
+  postId: number,
+  preferred: PostLocale = 'ko'
+): Promise<{
   id: number;
   slug: string;
   title: string;
@@ -147,7 +150,11 @@ export async function selectPublicPost(postId: number): Promise<{
   if (!row) return null;
 
   const { id, slug, title, status, englishTitle } = row;
-  if (status === 'published') return { id, slug, title, locale: 'ko' };
-  if (englishTitle === null) return null;
-  return { id, slug, title: englishTitle, locale: 'en' };
+  const korean =
+    status === 'published' ? { id, slug, title, locale: 'ko' as const } : null;
+  const english =
+    englishTitle === null
+      ? null
+      : { id, slug, title: englishTitle, locale: 'en' as const };
+  return preferred === 'en' ? (english ?? korean) : (korean ?? english);
 }

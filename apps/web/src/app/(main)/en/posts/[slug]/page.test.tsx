@@ -98,6 +98,7 @@ beforeEach(async () => {
     authorName: 'Alex',
     email: 'reader@example.com',
     passwordHash: 'test-hash',
+    locale: 'en',
     content: 'Nice watch',
   });
 });

@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
-import { insertComment, selectCommentEmail } from '@/db/queries/comments';
+import { insertComment, selectReplyTarget } from '@/db/queries/comments';
 import { selectPublicPost } from '@/db/queries/post-translations';
 import { getBlogSettings } from '@/db/queries/settings';
 import { isAdmin } from '@/lib/admin-auth';
@@ -33,6 +33,10 @@ export async function addAdminReply(
     const authorName = settings?.blogName ?? '운영자';
     const passwordHash = await bcrypt.hash(crypto.randomUUID(), 10);
 
+    // 관리자 화면에는 언어가 없어 답하는 댓글의 언어를 따른다
+    const parent = await selectReplyTarget(parentId);
+    const locale = parent?.locale ?? 'ko';
+
     await insertComment({
       postId,
       parentId,
@@ -41,15 +45,12 @@ export async function addAdminReply(
       passwordHash,
       content: parsed.data.content,
       isAuthor: true,
+      locale,
     });
 
-    const [post, parent] = await Promise.all([
-      selectPublicPost(postId),
-      selectCommentEmail(parentId),
-    ]);
-
     // 공개된 언어판이 없으면 열 수 있는 주소가 없어 메일을 보내지 않는다
-    if (post && parent?.email) {
+    const post = await selectPublicPost(postId, locale);
+    if (parent?.email && post) {
       await sendReplyNotification({
         to: parent.email,
         postTitle: post.title,

@@ -3,8 +3,8 @@
 import bcrypt from 'bcryptjs';
 import {
   insertComment,
-  selectCommentEmail,
   selectCommentPostId,
+  selectReplyTarget,
 } from '@/db/queries/comments';
 import { selectPublicPost } from '@/db/queries/post-translations';
 import { sendCommentNotification } from '@/lib/discord';
@@ -53,6 +53,7 @@ export async function addComment(
       email: emailValue,
       passwordHash,
       content,
+      locale: safeLocale,
     });
 
     // postSlug는 브라우저가 보낸 값이라 알림의 주소는 DB에서 찾은 것을 쓴다
@@ -66,13 +67,15 @@ export async function addComment(
     }).catch(() => {});
 
     if (parentId) {
-      const parent = await selectCommentEmail(parentId);
-      if (parent?.email) {
+      const parent = await selectReplyTarget(parentId);
+      // 받는 사람이 댓글을 쓴 언어로 보낸다
+      const mailPost = await selectPublicPost(post.id, parent?.locale);
+      if (parent?.email && mailPost) {
         await sendReplyNotification({
           to: parent.email,
-          postTitle: post.title,
-          postSlug: post.slug,
-          locale: post.locale,
+          postTitle: mailPost.title,
+          postSlug: mailPost.slug,
+          locale: mailPost.locale,
           authorName,
           replyContent: content,
         }).catch(() => {});
