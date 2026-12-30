@@ -15,11 +15,13 @@ vi.mock('next/link', () => ({
 const drafts = [
   {
     id: 1,
+    locale: 'ko' as const,
     title: '키보드 배열 바꾸고 3개월',
     updatedAt: new Date(Date.now() - 2 * 60 * 60 * 1000),
   },
   {
     id: 2,
+    locale: 'ko' as const,
     title: '',
     updatedAt: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000),
   },
@@ -44,6 +46,17 @@ describe('DraftQueueWidget', () => {
     expect(
       screen.getByRole('link', { name: /키보드 배열 바꾸고 3개월/ })
     ).toHaveAttribute('href', '/admin/posts/1/edit');
+  });
+
+  it('영어 초안은 배지를 달고 영어판 편집 화면으로 링크한다', () => {
+    const english = { ...drafts[0], locale: 'en' as const, title: 'Keyboard' };
+    render(<DraftQueueWidget drafts={[...drafts, english]} totalCount={3} />);
+
+    expect(screen.getAllByText('영어')).toHaveLength(1);
+    expect(screen.getByRole('link', { name: 'Keyboard' })).toHaveAttribute(
+      'href',
+      '/admin/posts/1/edit/en'
+    );
   });
 
   it('상대시각으로 표시한다', () => {

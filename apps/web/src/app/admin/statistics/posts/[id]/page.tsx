@@ -10,6 +10,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { selectEnglishVersion } from '@/db/queries/post-translations';
 import { selectPostById } from '@/db/queries/posts';
 import {
   selectPostDailyViews,
@@ -42,10 +43,16 @@ export default async function PostStatsPage({ params }: Props) {
   const post = await selectPostById(postId);
   if (!post) notFound();
 
-  const [dailyViews, referrerList] = await Promise.all([
+  const [version, dailyViews, referrerList] = await Promise.all([
+    selectEnglishVersion(postId),
     selectPostDailyViews(postId, 30),
     selectReferrersByPost(postId),
   ]);
+
+  const english = version?.english;
+  // 내린 뒤에도 그동안 쌓인 조회수는 보여 준다
+  const hasEnglishViews =
+    !!english && (english.status === 'published' || english.views > 0);
 
   return (
     <div>
@@ -60,7 +67,9 @@ export default async function PostStatsPage({ params }: Props) {
       <div className="mb-6">
         <h1 className="text-2xl font-bold">{post.title}</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          누적 조회수: {post.views.toLocaleString()}회
+          누적 조회수: {hasEnglishViews && '한국어 '}
+          {post.views.toLocaleString()}회
+          {hasEnglishViews && `, 영어 ${english.views.toLocaleString()}회`}
         </p>
       </div>
 

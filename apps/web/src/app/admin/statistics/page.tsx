@@ -16,6 +16,7 @@ import {
 import { selectPopularPosts } from '@/db/queries/statistics';
 import { requireAdmin } from '@/lib/admin-auth';
 import { AdminPageHeader } from '../_components/admin-page-header';
+import { EnglishBadge } from '../_components/english-badge';
 import { StatsChart } from '../_components/stats-chart';
 import { PeriodFilterAction } from './_actions/period-filter.action';
 import { AnalyticsLinkButton } from './_components/analytics-link-button';
@@ -150,17 +151,20 @@ export default async function AdminStatisticsPage({ searchParams }: Props) {
               </TableHeader>
               <TableBody>
                 {popularPosts.map((post, index) => (
-                  <TableRow key={post.id}>
+                  <TableRow key={`${post.locale}-${post.id}`}>
                     <TableCell className="text-center text-muted-foreground">
                       {index + 1}
                     </TableCell>
                     <TableCell>
-                      <Link
-                        href={`/admin/statistics/posts/${post.id}`}
-                        className="hover:underline"
-                      >
-                        {post.title}
-                      </Link>
+                      <span className="flex items-center gap-1.5">
+                        {post.locale === 'en' && <EnglishBadge />}
+                        <Link
+                          href={`/admin/statistics/posts/${post.id}`}
+                          className="hover:underline"
+                        >
+                          {post.title}
+                        </Link>
+                      </span>
                     </TableCell>
                     <TableCell className="text-right">
                       {post.views.toLocaleString()}

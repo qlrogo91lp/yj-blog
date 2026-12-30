@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import Link from 'next/link';
 
 type Item = {
@@ -5,6 +6,8 @@ type Item = {
   label: string;
   value: number;
   href?: string;
+  /** 이름 앞에 붙이는 표시 */
+  badge?: ReactNode;
 };
 
 type Props = {
@@ -46,6 +49,7 @@ export function DashboardRankList({
                   <span className="text-muted-foreground w-4 shrink-0 text-xs">
                     {index + 1}
                   </span>
+                  {item.badge}
                   {item.href ? (
                     <Link
                       href={item.href}
