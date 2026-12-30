@@ -25,11 +25,13 @@ pnpm format              # Prettier 포맷팅 (저장소 전체)
 스키마 변경 시 `drizzle-kit push`를 사용한다. 개인 프로젝트이므로 generate + migrate 대신 push로 직접 DB에 반영한다.
 
 ```bash
-pnpm --filter web exec drizzle-kit push    # schema.ts 변경 후 DB에 바로 반영
+pnpm --filter web exec drizzle-kit push --strict --verbose    # schema.ts 변경 후 DB에 바로 반영
 pnpm --filter web exec drizzle-kit studio  # DB 데이터 GUI로 확인
 ```
 
 > **주의**: 컬럼 삭제·타입 변경 등 데이터 손실 가능성이 있는 작업은 push 전에 반드시 확인한다.
+
+`schema.ts`를 바꾸면 `docs/database.md`도 고친다.
 
 ### 테스트
 

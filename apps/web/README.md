@@ -187,20 +187,13 @@ pnpm test:run    # Vitest 1회 실행 (CI용)
 pnpm test:e2e    # Playwright E2E 테스트
 
 # DB
-pnpm exec drizzle-kit push    # schema.ts 변경 후 DB에 바로 반영
+pnpm exec drizzle-kit push --strict --verbose  # DB에 바로 반영. 먼저 docs/database.md를 읽는다
 pnpm exec drizzle-kit studio  # DB 데이터 GUI로 확인
 ```
 
 ## DB 스키마
 
-| 테이블              | 설명                                                                                                                                               |
-| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `posts`             | 블로그 글. slug 기반 URL, draft/published 상태, 조회수, 썸네일, SEO 메타(metaTitle, metaDescription), markdown/html 콘텐츠                         |
-| `post_translations` | 글의 영어판. 제목, 본문, 요약, 태그, 발행 상태, 조회수를 한국어판(`posts`)과 따로 갖는다. slug, 썸네일, 카테고리, 시리즈, 사진, 댓글은 함께 쓴다   |
-| `categories`        | 글 분류 (1:N). slug 기반 URL, 설명 필드, 영어 글에 보이는 이름(`name_en`)                                                                          |
-| `comments`          | 비밀번호(bcrypt) 기반 댓글. parentId로 대댓글 지원, 소프트 삭제(isDeleted). `locale`은 댓글을 쓴 글의 언어로, 답글 알림 메일의 언어를 정할 때 쓴다 |
-
-**관계**: categories 1:N posts, posts 1:N post_translations(언어마다 하나), posts 1:N comments, comments 셀프 참조(parentId → 대댓글)
+테이블과 칸, 관계, 코드에만 있는 규칙, 구조를 바꾸는 방법은 [`docs/database.md`](../../docs/database.md)에 있습니다. 구조의 기준은 `src/db/schema.ts`입니다.
 
 ## 프로젝트 구조
 
