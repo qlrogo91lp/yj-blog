@@ -11,14 +11,11 @@ const uploadedUrl = 'https://assets.yjlogs.com/images/e2e.png';
 
 test.skip(!adminToken, '관리자 세션 토큰이 없습니다');
 
-/** 글 두 문단 사이에 가로 400, 세로 300인 사진을 붙여넣는다 */
+/** 글을 쓰다가 가로 400, 세로 300인 사진을 붙여넣고 이어서 쓴다 */
 async function pastePhotos(page: Page, count: number) {
   await page.locator('.ProseMirror').click();
   await page.keyboard.type('앞 글');
   await page.keyboard.press('Enter');
-  await page.keyboard.type('뒷글');
-  await page.keyboard.press('ArrowUp');
-  await page.keyboard.press('End');
   await page.evaluate(async (photoCount) => {
     const canvas = document.createElement('canvas');
     canvas.width = 400;
@@ -37,6 +34,8 @@ async function pastePhotos(page: Page, count: number) {
         new ClipboardEvent('paste', { clipboardData, bubbles: true })
       );
   }, count);
+  await expect(page.locator('[data-photo-id]')).toHaveCount(count);
+  await page.keyboard.type('뒷글');
 }
 
 /** 업로드마다 답을 정한다. 저장하려고 보낸 본문은 savedBodies에 모은다 */
@@ -98,9 +97,8 @@ test('붙여넣은 사진을 바로 보여 주고, 다 올라가도 아래 글�
   expect(await photo.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBe(
     400
   );
-  // 넣은 자리가 화면 밖이면 보이는 곳까지 한 번 스크롤한다. 그 뒤부터 잰다
-  await expect(photo).toBeInViewport({ ratio: 1 });
   const before = await next.boundingBox();
+  expect(before!.y).toBeGreaterThan((await photo.boundingBox())!.y + 300);
 
   finishUpload();
   await expect(photo).toHaveAttribute('src', uploadedUrl);
