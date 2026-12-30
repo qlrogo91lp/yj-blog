@@ -8,12 +8,12 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
-import { Toggle } from '@/components/ui/toggle';
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
+import { EditorToggle } from '../_components/editor-toggle';
 
 type Props = {
   editor: Editor | null;
@@ -42,9 +42,9 @@ export function TableInsertAction({ editor }: Props) {
       <Tooltip>
         <TooltipTrigger asChild>
           <PopoverTrigger asChild>
-            <Toggle size="lg" aria-label="표">
-              <TableIcon className="size-5" />
-            </Toggle>
+            <EditorToggle aria-label="표">
+              <TableIcon size={20} />
+            </EditorToggle>
           </PopoverTrigger>
         </TooltipTrigger>
         <TooltipContent side="bottom">

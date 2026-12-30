@@ -81,7 +81,7 @@ export function ImageToolbar({
             alignDisabled && 'cursor-not-allowed'
           )}
         >
-          <Icon className="size-5" />
+          <Icon size={20} />
         </button>
       ))}
 
@@ -100,7 +100,7 @@ export function ImageToolbar({
               'bg-primary text-primary-foreground hover:bg-primary/90'
           )}
         >
-          {Icon ? <Icon className="size-5" /> : label}
+          {Icon ? <Icon size={20} /> : label}
         </button>
       ))}
 
@@ -113,7 +113,7 @@ export function ImageToolbar({
             aria-label="대체 텍스트 설정"
             className="flex size-10 items-center justify-center rounded-md hover:bg-accent cursor-pointer"
           >
-            <Settings className="size-5" />
+            <Settings size={20} />
           </button>
         </PopoverTrigger>
         <PopoverContent side="bottom" align="center" className="w-72">
@@ -137,7 +137,7 @@ export function ImageToolbar({
         onClick={onDelete}
         className="flex size-10 items-center justify-center rounded-md text-destructive hover:bg-destructive/10 cursor-pointer"
       >
-        <Trash2 className="size-5" />
+        <Trash2 size={20} />
       </button>
     </div>
   );
