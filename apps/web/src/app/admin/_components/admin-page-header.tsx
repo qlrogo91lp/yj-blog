@@ -6,7 +6,7 @@ type Props = {
 
 export function AdminPageHeader({ title, description, action }: Props) {
   return (
-    <div className="mb-8 flex items-start justify-between gap-4">
+    <div className="mb-8 flex flex-col items-start justify-between gap-4 sm:flex-row">
       <div>
         <h1 className="text-3xl font-bold tracking-tight">{title}</h1>
         {description && (

@@ -5,12 +5,12 @@ import { PostRow } from './post-row';
 
 vi.mock('next/link', () => ({
   default: ({
-    href,
     children,
+    ...props
   }: {
     href: string;
     children: React.ReactNode;
-  }) => <a href={href}>{children}</a>,
+  }) => <a {...props}>{children}</a>,
 }));
 
 vi.mock('next/image', () => ({
@@ -21,8 +21,8 @@ vi.mock('next/image', () => ({
 }));
 
 vi.mock('../_actions/post-status-toggle.action', () => ({
-  PostStatusToggleAction: ({ status }: { status: string }) => (
-    <div data-testid="status-toggle">{status}</div>
+  PostStatusToggleAction: (props: { locale: string; status: string }) => (
+    <div data-testid={`toggle-${props.locale}`}>{props.status}</div>
   ),
 }));
 
@@ -56,6 +56,7 @@ const publishedPost = {
   },
   commentCount: 3,
   tagNames: ['4k모니터', 'dell'],
+  english: null,
 } as unknown as AdminPostRow;
 
 const draftPost = {
@@ -120,8 +121,46 @@ describe('PostRow', () => {
     ).toBeInTheDocument();
   });
 
-  it('발행 상태 토글을 렌더한다', () => {
+  it('영어판이 없으면 한국어 스위치 옆에 "만들기"를 둔다', () => {
     render(<PostRow post={publishedPost} />);
-    expect(screen.getByTestId('status-toggle')).toHaveTextContent('published');
+
+    expect(screen.getByTestId('toggle-ko')).toHaveTextContent('published');
+    expect(screen.queryByTestId('toggle-en')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '영어판 만들기' })).toHaveAttribute(
+      'href',
+      '/admin/posts/1/edit/en'
+    );
+    expect(screen.getByText('만들기')).toBeInTheDocument();
   });
+
+  it.each([
+    ['published', 'published', [], '조회 한국어 1,204, 영어 45'],
+    ['published', 'draft', ['영어판 임시저장'], '조회 1,204'],
+    ['draft', 'published', ['영어판만 공개 중'], '자동 저장 · 영어 조회 45'],
+    ['draft', 'draft', ['임시저장', '영어판 임시저장'], '자동 저장'],
+  ] as const)(
+    '한국어판 %s, 영어판 %s인 글의 표시와 조회수',
+    (status, englishStatus, badges, meta) => {
+      const { container } = render(
+        <PostRow
+          post={{
+            ...publishedPost,
+            status,
+            english: { status: englishStatus, views: 45 },
+          }}
+        />
+      );
+
+      const allBadges = ['임시저장', '영어판 임시저장', '영어판만 공개 중'];
+      expect(allBadges.filter((name) => screen.queryByText(name))).toEqual(
+        badges
+      );
+      expect(container).toHaveTextContent(meta);
+      expect(container.textContent?.includes('영어 조회')).toBe(
+        meta.includes('영어 조회')
+      );
+      expect(screen.getByTestId('toggle-en')).toHaveTextContent(englishStatus);
+      expect(screen.queryByText('만들기')).not.toBeInTheDocument();
+    }
+  );
 });
