@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
 import { insertComment, selectCommentEmail } from '@/db/queries/comments';
-import { selectPostById } from '@/db/queries/posts';
+import { selectPublicPost } from '@/db/queries/post-translations';
 import { getBlogSettings } from '@/db/queries/settings';
 import { isAdmin } from '@/lib/admin-auth';
 import { sendReplyNotification } from '@/lib/email';
@@ -44,16 +44,18 @@ export async function addAdminReply(
     });
 
     const [post, parent] = await Promise.all([
-      selectPostById(postId),
+      selectPublicPost(postId),
       selectCommentEmail(parentId),
     ]);
 
+    // 공개된 언어판이 없으면 열 수 있는 주소가 없어 메일을 보내지 않는다
     if (post && parent?.email) {
       await sendReplyNotification({
         to: parent.email,
         postTitle: post.title,
         // postSlug는 브라우저가 보낸 값이라 메일 링크에 쓰지 않는다
         postSlug: post.slug,
+        locale: post.locale,
         authorName,
         replyContent: parsed.data.content,
       }).catch(() => {});

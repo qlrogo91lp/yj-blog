@@ -6,8 +6,7 @@ import {
   selectCommentEmail,
   selectCommentPostId,
 } from '@/db/queries/comments';
-import { selectIsEnglishPublished } from '@/db/queries/post-translations';
-import { selectPostById } from '@/db/queries/posts';
+import { selectPublicPost } from '@/db/queries/post-translations';
 import { sendCommentNotification } from '@/lib/discord';
 import { sendReplyNotification } from '@/lib/email';
 import { type PostLocale, toPostLocale } from '@/lib/post-locale';
@@ -41,14 +40,8 @@ export async function addComment(
   try {
     // 번호도 브라우저가 보낸 값이라, 공개된 글과 그 글에 달린 댓글일 때만 저장한다.
     // 영어판만 발행된 글도 댓글을 받는다. 아니면 이유를 나누지 않고 같은 답을 준다
-    const post = await selectPostById(postId);
+    const post = await selectPublicPost(postId);
     if (!post) return failure;
-    if (
-      post.status !== 'published' &&
-      !(await selectIsEnglishPublished(post.id))
-    ) {
-      return failure;
-    }
     if (parentId && (await selectCommentPostId(parentId)) !== post.id) {
       return failure;
     }
@@ -66,6 +59,7 @@ export async function addComment(
     sendCommentNotification({
       postTitle: post.title,
       postSlug: post.slug,
+      locale: post.locale,
       authorName,
       content,
       isReply: !!parentId,
@@ -78,6 +72,7 @@ export async function addComment(
           to: parent.email,
           postTitle: post.title,
           postSlug: post.slug,
+          locale: post.locale,
           authorName,
           replyContent: content,
         }).catch(() => {});

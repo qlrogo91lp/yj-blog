@@ -241,12 +241,19 @@ describe('한국어판만 초안일 때', () => {
     await setStatus('draft', 'published');
 
     await expect(KoreanPostPage(props)).rejects.toThrow('NOT_FOUND');
-    render(await EnglishPostPage(props));
+    const page = await EnglishPostPage(props);
+    render(page);
     expect(screen.getByText('Seiko SNE597 Review')).toBeInTheDocument();
     expect(screen.queryByText('한국어')).not.toBeInTheDocument();
     const { alternates } = await generateMetadata(props);
     expect(alternates?.canonical).toBe(`/en/posts/${slug}`);
     expect(alternates?.languages).toBeUndefined();
+
+    // 화면 조각에 넘기는 값과 메타데이터에도 한국어 초안의 제목, 요약, 주소가 없다
+    const data = JSON.stringify([page, await generateMetadata(props)]);
+    expect(data).toContain('Seiko SNE597 Review');
+    expect(data).not.toMatch(/세이코|한국어 요약|주요 사양/);
+    expect(data).not.toMatch(new RegExp(`(?<!/en)/posts/${slug}`));
 
     const entries = await readSitemap();
     expect(entries.map(({ url }) => url)).toEqual([`${site}/en/posts/${slug}`]);

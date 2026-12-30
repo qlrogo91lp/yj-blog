@@ -21,13 +21,14 @@ vi.mock('@/db/queries/comments', () => ({
   selectCommentEmail: (...args: unknown[]) => selectCommentEmailMock(...args),
 }));
 
-const selectPostByIdMock = vi.fn(async (..._args: unknown[]) => ({
+const selectPublicPostMock = vi.fn(async (..._args: unknown[]) => ({
   id: 1,
   title: '테스트 글',
   slug: 'my-post',
+  locale: 'ko',
 }));
-vi.mock('@/db/queries/posts', () => ({
-  selectPostById: (...args: unknown[]) => selectPostByIdMock(...args),
+vi.mock('@/db/queries/post-translations', () => ({
+  selectPublicPost: (...args: unknown[]) => selectPublicPostMock(...args),
 }));
 
 const getBlogSettingsMock = vi.fn(
@@ -51,7 +52,7 @@ describe('addAdminReply', () => {
     insertCommentMock.mockClear();
     selectCommentEmailMock.mockReset();
     selectCommentEmailMock.mockResolvedValue(null);
-    selectPostByIdMock.mockClear();
+    selectPublicPostMock.mockClear();
     getBlogSettingsMock.mockClear();
     sendReplyNotificationMock.mockClear();
   });

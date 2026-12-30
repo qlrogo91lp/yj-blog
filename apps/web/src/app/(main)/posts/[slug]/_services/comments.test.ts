@@ -222,12 +222,21 @@ describe('오류 문장', () => {
     }
   });
 
-  it('모르는 언어 값이 오면 한국어로 답하고 저장은 그대로 한다', async () => {
+  it('모르는 언어 값이 오면 한국어로 답하고 저장과 삭제는 그대로 한다', async () => {
     const unknown = 'fr' as PostLocale;
     expect(await add({ authorName: '' }, unknown)).toEqual({
       success: false,
       error: '이름을 입력해주세요',
     });
     expect(await add({}, unknown)).toEqual({ success: true });
+
+    const [comment] = await db.select().from(comments);
+    const remove = (password: string) =>
+      removeComment(comment.id, 'post', { password }, unknown);
+    expect(await remove('wrong')).toEqual({
+      success: false,
+      error: '비밀번호가 올바르지 않습니다',
+    });
+    expect(await remove('secret')).toEqual({ success: true });
   });
 });

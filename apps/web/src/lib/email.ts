@@ -1,5 +1,6 @@
 import { Resend } from 'resend';
 import { escapeXml } from './escape-xml';
+import { type PostLocale, getPostPath } from './post-locale';
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 
@@ -10,12 +11,15 @@ export async function sendReplyNotification({
   to,
   postTitle,
   postSlug,
+  locale,
   authorName,
   replyContent,
 }: {
   to: string;
   postTitle: string;
   postSlug: string;
+  /** 제목과 주소가 가리키는 언어판. 나머지 문구는 언어와 상관없이 한국어다 */
+  locale: PostLocale;
   authorName: string;
   replyContent: string;
 }) {
@@ -23,7 +27,7 @@ export async function sendReplyNotification({
   const subjectTitle = postTitle.replace(/[\r\n]+/g, ' ');
   const nameHtml = escapeXml(authorName);
   const contentHtml = escapeXml(replyContent).replace(/\r\n|\r|\n/g, '<br>');
-  const postUrl = escapeXml(`${siteUrl}/posts/${postSlug}`);
+  const postUrl = escapeXml(`${siteUrl}${getPostPath(postSlug, locale)}`);
 
   await resend.emails.send({
     from: fromEmail,

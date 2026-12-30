@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { sendReplyNotification } from './email';
+import type { PostLocale } from './post-locale';
 
 const send = vi.hoisted(() =>
   vi.fn<(mail: { subject: string; html: string }) => Promise<void>>()
@@ -14,6 +15,7 @@ const base = {
   to: 'reader@example.com',
   postTitle: '제목',
   postSlug: 'post',
+  locale: 'ko' as PostLocale,
   authorName: '독자',
   replyContent: '내용',
 };
@@ -73,6 +75,16 @@ describe('sendReplyNotification', () => {
 
     expect(doc.querySelector('img')).toBeNull();
     expect(doc.querySelectorAll('a')).toHaveLength(1);
+  });
+
+  it('영어판이면 주소만 바뀌고 나머지 문구는 그대로다', async () => {
+    const ko = await sendAndParse();
+    const en = await sendAndParse({ locale: 'en' });
+
+    expect(ko.doc.querySelector('a')?.href).toMatch(/[^/]\/posts\/post$/);
+    expect(en.doc.querySelector('a')?.href).toMatch(/\/en\/posts\/post$/);
+    expect(en.subject).toBe(ko.subject);
+    expect(en.doc.body.textContent).toBe(ko.doc.body.textContent);
   });
 
   it('제목은 글자를 바꾸지 않고 한 줄로 만든다', async () => {

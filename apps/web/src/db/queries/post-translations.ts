@@ -9,6 +9,7 @@ import {
   posts,
   tags,
 } from '@/db/schema';
+import type { PostLocale } from '@/lib/post-locale';
 
 const isPublishedEnglish = and(
   eq(postTranslations.locale, 'en'),
@@ -116,3 +117,37 @@ export const selectIsEnglishPublished = unstable_cache(
   ['is-english-published'],
   { tags: [CACHE_TAGS.posts] }
 );
+
+/**
+ * 방문자가 열 수 있는 글의 제목과 언어판. 댓글을 받을지와 알림에 쓸 제목, 주소를 정한다.
+ * 한국어판이 공개돼 있으면 한국어판, 영어판만 공개돼 있으면 영어판이고, 둘 다 아니면 null이다.
+ * 공개하지 않은 언어판의 제목은 돌려주지 않는다.
+ */
+export async function selectPublicPost(postId: number): Promise<{
+  id: number;
+  slug: string;
+  title: string;
+  locale: PostLocale;
+} | null> {
+  const [row] = await db
+    .select({
+      id: posts.id,
+      slug: posts.slug,
+      title: posts.title,
+      status: posts.status,
+      englishTitle: postTranslations.title,
+    })
+    .from(posts)
+    .leftJoin(
+      postTranslations,
+      and(eq(postTranslations.postId, posts.id), isPublishedEnglish)
+    )
+    .where(eq(posts.id, postId))
+    .limit(1);
+  if (!row) return null;
+
+  const { id, slug, title, status, englishTitle } = row;
+  if (status === 'published') return { id, slug, title, locale: 'ko' };
+  if (englishTitle === null) return null;
+  return { id, slug, title: englishTitle, locale: 'en' };
+}
