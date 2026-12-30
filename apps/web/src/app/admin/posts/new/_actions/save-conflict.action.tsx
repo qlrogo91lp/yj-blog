@@ -108,7 +108,7 @@ function Choice({
   children: React.ReactNode;
 }) {
   return (
-    <section className="flex items-center gap-4 rounded-md border p-3 text-sm">
+    <section className="flex min-w-0 items-center gap-4 rounded-md border p-3 text-sm">
       <div className="min-w-0 flex-1">
         <h3 className="text-muted-foreground text-xs">{heading}</h3>
         <p className="mt-1 truncate font-medium">{title || '(제목 없음)'}</p>
