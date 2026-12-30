@@ -13,15 +13,14 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it('글 번호와 종류를 함께 보내고 답을 돌려준다', async () => {
+it('글 번호를 함께 보내고 답을 돌려준다', async () => {
   fetchMock.mockResolvedValue(Response.json({ url: 'a', postId: 7 }));
-  expect(await sendPhoto(file, 7, 'content')).toEqual({ url: 'a', postId: 7 });
+  expect(await sendPhoto(file, 7)).toEqual({ url: 'a', postId: 7 });
   const body = fetchMock.mock.calls[0][1]?.body as FormData;
   expect(body.get('postId')).toBe('7');
-  expect(body.get('type')).toBe('content');
 
   fetchMock.mockResolvedValue(Response.json({ url: 'a', postId: 8 }));
-  await sendPhoto(file, null, 'content');
+  await sendPhoto(file, null);
   expect((fetchMock.mock.calls[1][1]?.body as FormData).has('postId')).toBe(
     false
   );
@@ -38,7 +37,7 @@ it('60초가 지나도 답이 없으면 요청을 끊고 거절한다', async ()
       )
   );
   let isRejected = false;
-  const sending = sendPhoto(file, 1, 'content').catch(() => {
+  const sending = sendPhoto(file, 1).catch(() => {
     isRejected = true;
   });
   await vi.advanceTimersByTimeAsync(sendTimeoutMs - 1);
@@ -50,5 +49,5 @@ it('60초가 지나도 답이 없으면 요청을 끊고 거절한다', async ()
 
 it('서버가 다른 내용을 주면 거절한다', async () => {
   fetchMock.mockResolvedValue(new Response('<html>Too Large</html>'));
-  await expect(sendPhoto(file, 1, 'content')).rejects.toThrow();
+  await expect(sendPhoto(file, 1)).rejects.toThrow();
 });

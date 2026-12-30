@@ -22,8 +22,7 @@ type UploadResult =
 /** 관리자가 편집 화면에서 올린 사진을 저장한다. 새 글이면 초안을 먼저 만든다. 관리자인지는 route가 확인한다 */
 export async function uploadImage(
   formData: FormData,
-  postId: number | null,
-  type: 'thumbnail' | 'content'
+  postId: number | null
 ): Promise<UploadResult> {
   const file = formData.get('file') as File | null;
   if (!file) {
@@ -42,7 +41,7 @@ export async function uploadImage(
     const resolvedPostId = postId ?? (await createDraftPost());
     const { key, index, url } = await putPostImage({
       postId: resolvedPostId,
-      type,
+      type: 'content',
       body: Buffer.from(await file.arrayBuffer()),
       contentType: file.type,
     });
@@ -50,7 +49,7 @@ export async function uploadImage(
     await db.insert(postImages).values({
       postId: resolvedPostId,
       key,
-      type,
+      type: 'content',
       index,
     });
 

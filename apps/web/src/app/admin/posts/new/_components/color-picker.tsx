@@ -7,12 +7,12 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
-import { Toggle } from '@/components/ui/toggle';
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
+import { EditorToggle } from './editor-toggle';
 
 type Props = {
   editor: Editor | null;
@@ -42,9 +42,9 @@ export function ColorPicker({ editor }: Props) {
       <Tooltip>
         <TooltipTrigger asChild>
           <PopoverTrigger asChild>
-            <Toggle size="lg" aria-label="텍스트 색상">
-              <Palette className="size-5" />
-            </Toggle>
+            <EditorToggle aria-label="텍스트 색상">
+              <Palette size={20} />
+            </EditorToggle>
           </PopoverTrigger>
         </TooltipTrigger>
         <TooltipContent side="bottom">

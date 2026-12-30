@@ -129,7 +129,6 @@ type Action = {
   /** runEdit 안에서 사진을 올린다. 그 사이 다른 글을 열었으면 null */
   uploadPhoto: (
     file: File,
-    type: 'thumbnail' | 'content',
     isCurrent: () => boolean
   ) => Promise<UploadPhotoResult | null>;
   /** 본문에 넣을 사진을 둔다. 다른 글을 열면 비우고 임시 주소를 해제한다 */
@@ -338,13 +337,13 @@ export const useNewPostStore = create<State & Action>((set, get) => ({
       }
     }
   },
-  uploadPhoto: async (file, type, isCurrent) => {
+  uploadPhoto: async (file, isCurrent) => {
     if (!isCurrent()) return null;
     return enqueueRequest(get().openCount, async () => {
       await waitForSendingPost(get());
       if (!isCurrent()) return null;
       try {
-        const result = await sendPhoto(file, get().postId, type);
+        const result = await sendPhoto(file, get().postId);
         if (!isCurrent()) return null;
         if ('error' in result) return { error: result.error };
         // 새 글의 첫 사진이면 서버가 만든 초안에 이어서 저장한다

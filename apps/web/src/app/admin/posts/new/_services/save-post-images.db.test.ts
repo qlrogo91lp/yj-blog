@@ -50,13 +50,10 @@ vi.mock('@/db', async () => {
 const img = (url: string) => `<p><img src="${url}" alt=""></p>`;
 const emptied = '<p></p>';
 
-async function upload(
-  postId: number | null,
-  type: 'content' | 'thumbnail' = 'content'
-) {
+async function upload(postId: number | null) {
   const formData = new FormData();
   formData.append('file', new File(['photo'], 'a.png', { type: 'image/png' }));
-  const result = await uploadImage(formData, postId, type);
+  const result = await uploadImage(formData, postId);
   if (result.error !== undefined) throw new Error(result.error);
   // 올린 지 오래된 사진도 저장할 때 지우지 않는지 본다
   await db.update(postImages).set({ createdAt: new Date('2026-01-01') });
@@ -142,7 +139,7 @@ describe.each(['새 글', '초안', '공개 글'])('%s을 저장할 때', (kind)
 
   it('대표 사진을 빼고 저장해도 파일과 기록이 남는다', async () => {
     const { postId, key, url } = await addPostWithPhoto();
-    const thumbnail = await upload(postId, 'thumbnail');
+    const thumbnail = await upload(postId);
     await save(postId, img(url), { thumbnailUrl: thumbnail.url });
 
     await save(postId, img(url));
@@ -179,7 +176,7 @@ it('글을 지우면 전에 뺀 사진까지 지우고 다른 글의 사진은 �
   const postId = await addDraft('removed');
   const removed = await upload(postId);
   const current = await upload(postId);
-  const thumbnail = await upload(postId, 'thumbnail');
+  const thumbnail = await upload(postId);
   await save(postId, img(removed.url), { thumbnailUrl: thumbnail.url });
   await save(postId, img(current.url));
   expect(files.size).toBe(4);

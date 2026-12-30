@@ -58,6 +58,7 @@ export function GalleryNodeView({
               data-photo-id={image.uploadId}
               className="relative scroll-mt-28 scroll-mb-18"
             >
+              {/* 누르는 순간 뜨는 버튼과 도구가 사진 끌기를 막지 않게, 사진 뒤에 두고 누르는 동안 비켜 준다 */}
               <PhotoBadgeAction
                 editor={editor}
                 src={src}
@@ -67,7 +68,7 @@ export function GalleryNodeView({
                 onRemove={() => remove(index)}
               />
               {selected && (
-                <div className="absolute bottom-2 left-2 z-10">
+                <div className="absolute bottom-2 left-2 z-10 max-w-[calc(100%-1rem)]">
                   <GallerySlideToolbar
                     index={index}
                     total={images.length}

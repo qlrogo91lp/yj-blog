@@ -25,7 +25,7 @@ it('저장 코드를 받는 사이 새 글로 옮겨도 새 글의 업로드가 
     .mockResolvedValue({ url: 'b', postId: 7 });
   const upload = () =>
     store().runEdit((isCurrent) =>
-      store().uploadPhoto(new File(['x'], 'a.png'), 'content', isCurrent)
+      store().uploadPhoto(new File(['x'], 'a.png'), isCurrent)
     );
 
   store().setTitle('앞 글');

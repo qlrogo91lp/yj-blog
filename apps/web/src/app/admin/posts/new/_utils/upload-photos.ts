@@ -236,7 +236,7 @@ async function uploadOne(editor: Editor, id: string, isCurrent: () => boolean) {
   store().patchPhoto(id, { status: 'uploading' });
   const compressed = await compressImage(file).catch(() => null);
   const result = compressed
-    ? await store().uploadPhoto(compressed, 'content', isCurrent)
+    ? await store().uploadPhoto(compressed, isCurrent)
     : { error: defaultUploadError };
   if (!result || !isCurrent() || editor.isDestroyed) return;
 

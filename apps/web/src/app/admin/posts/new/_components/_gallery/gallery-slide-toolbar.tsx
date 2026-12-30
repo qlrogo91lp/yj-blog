@@ -32,7 +32,7 @@ export function GallerySlideToolbar({
 }: Props) {
   return (
     <div
-      className="flex items-center gap-0.5 rounded-md border border-border bg-background p-1 shadow-md"
+      className="flex flex-wrap items-center gap-0.5 rounded-md border border-border bg-background p-1 shadow-md"
       role="toolbar"
     >
       <button
@@ -42,7 +42,7 @@ export function GallerySlideToolbar({
         onClick={() => onMove(index - 1)}
         className="flex size-10 items-center justify-center rounded-md hover:bg-accent disabled:opacity-40 disabled:hover:bg-transparent cursor-pointer"
       >
-        <ArrowLeft className="size-5" />
+        <ArrowLeft size={20} />
       </button>
       <button
         type="button"
@@ -51,7 +51,7 @@ export function GallerySlideToolbar({
         onClick={() => onMove(index + 1)}
         className="flex size-10 items-center justify-center rounded-md hover:bg-accent disabled:opacity-40 disabled:hover:bg-transparent cursor-pointer"
       >
-        <ArrowRight className="size-5" />
+        <ArrowRight size={20} />
       </button>
 
       <Popover>
@@ -61,7 +61,7 @@ export function GallerySlideToolbar({
             aria-label="캡션과 대체 텍스트 설정"
             className="flex size-10 items-center justify-center rounded-md hover:bg-accent cursor-pointer"
           >
-            <Settings className="size-5" />
+            <Settings size={20} />
           </button>
         </PopoverTrigger>
         <PopoverContent side="bottom" align="center" className="w-72">
@@ -98,7 +98,7 @@ export function GallerySlideToolbar({
         onClick={onDelete}
         className="flex size-10 items-center justify-center rounded-md text-destructive hover:bg-destructive/10 cursor-pointer"
       >
-        <Trash2 className="size-5" />
+        <Trash2 size={20} />
       </button>
     </div>
   );

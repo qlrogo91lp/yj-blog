@@ -131,6 +131,19 @@ describe('savePost — 글과 태그를 한 번에 저장한다', () => {
     expect(after!.version > before!.version).toBe(true);
   });
 
+  it('대표 사진을 저장하고, 바꾸고, 풀면 비운다', async () => {
+    const readCover = async () =>
+      (await db.select().from(posts)).map((post) => post.thumbnailUrl);
+    const postId = await save({ thumbnailUrl: 'https://cdn/a.png' });
+    expect(await readCover()).toEqual(['https://cdn/a.png']);
+
+    await save({ postId, thumbnailUrl: 'https://cdn/b.png' });
+    expect(await readCover()).toEqual(['https://cdn/b.png']);
+
+    await save({ postId, thumbnailUrl: null });
+    expect(await readCover()).toEqual([null]);
+  });
+
   it('발행하면 발행 시각이 남고, 다시 저장해도 그대로다', async () => {
     const postId = await save({ intent: 'publish' });
     const [first] = await db.select().from(posts);

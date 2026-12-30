@@ -39,8 +39,15 @@ describe('PostInitHandler', () => {
   });
 
   it('글을 열면 스토어를 채우고, 나가면 비운다', () => {
-    const { unmount } = render(view(buildPost(), [3]));
-    expect(store()).toMatchObject({ postId: 1, title: '제목', tagIds: [3] });
+    const { unmount } = render(
+      view(buildPost({ thumbnailUrl: 'https://cdn/cover.png' }), [3])
+    );
+    expect(store()).toMatchObject({
+      postId: 1,
+      title: '제목',
+      tagIds: [3],
+      thumbnailUrl: 'https://cdn/cover.png',
+    });
 
     unmount();
     expect(store()).toMatchObject({ postId: null, title: '' });

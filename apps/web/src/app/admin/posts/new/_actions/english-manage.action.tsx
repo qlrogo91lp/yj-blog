@@ -97,7 +97,7 @@ export function EnglishManageAction() {
         <DialogContent showCloseButton={!isDeleting}>
           <DialogHeader>
             <DialogTitle>영어판 지우기</DialogTitle>
-            <DialogDescription>
+            <DialogDescription className="wrap-anywhere">
               &ldquo;{title || '(제목 없음)'}&rdquo;를 지울까요? 되돌릴 수
               없습니다. 한국어판과 댓글은 그대로 남습니다.
             </DialogDescription>

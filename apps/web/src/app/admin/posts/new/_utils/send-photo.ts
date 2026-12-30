@@ -11,12 +11,10 @@ const answerSchema = z.union([
 /** 사진을 서버에 올린다. 연결이 끊기거나 답이 없거나 알 수 없는 답이면 거절한다 */
 export async function sendPhoto(
   file: File,
-  postId: number | null,
-  type: 'thumbnail' | 'content'
+  postId: number | null
 ): Promise<z.infer<typeof answerSchema>> {
   const body = new FormData();
   body.append('file', file);
-  body.append('type', type);
   if (postId !== null) body.append('postId', String(postId));
 
   const controller = new AbortController();

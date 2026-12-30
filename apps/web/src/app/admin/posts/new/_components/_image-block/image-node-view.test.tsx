@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import type { NodeViewProps } from '@tiptap/core';
 import { describe, expect, it, vi } from 'vitest';
+import { useNewPostStore } from '../../_store';
 import { ImageNodeView } from './image-node-view';
 
 vi.mock('@tiptap/react', () => ({
@@ -55,6 +56,19 @@ describe('ImageNodeView', () => {
     const input = screen.getByPlaceholderText('캡션 추가...');
     fireEvent.change(input, { target: { value: '설명' } });
     expect(updateAttributes).toHaveBeenCalledWith({ caption: '설명' });
+  });
+
+  it('올린 사진을 고르면 대표 버튼이 뜬다', () => {
+    const src = 'https://assets.yjlogs.com/images/a.png';
+    useNewPostStore.getState().reset();
+    setup({
+      selected: true,
+      node: { attrs: { src, alt: '', size: 'default', align: 'center' } },
+    } as unknown as Partial<NodeViewProps>);
+    fireEvent.click(
+      screen.getByRole('button', { name: '대표 사진으로 정하기' })
+    );
+    expect(useNewPostStore.getState().thumbnailUrl).toBe(src);
   });
 
   it('NodeView 안에 툴바(정렬·삭제 버튼)를 렌더하지 않는다 — BubbleMenu로 이전', () => {

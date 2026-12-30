@@ -66,7 +66,7 @@ export function ImageNodeView({
           data-align={align}
           data-drag-handle
           className={cn(
-            'cursor-grab active:cursor-grabbing',
+            'peer cursor-grab active:cursor-grabbing',
             selected && 'ring-2 ring-primary ring-offset-2'
           )}
           style={

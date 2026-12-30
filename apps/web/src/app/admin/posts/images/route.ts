@@ -5,7 +5,6 @@ import { uploadImage } from './upload-image';
 
 const fieldsSchema = z.object({
   postId: z.coerce.number().int().positive().nullable(),
-  type: z.enum(['thumbnail', 'content']),
 });
 
 /**
@@ -30,11 +29,10 @@ export async function POST(request: NextRequest) {
   const formData = await request.formData().catch(() => null);
   const fields = fieldsSchema.safeParse({
     postId: formData?.get('postId') ?? null,
-    type: formData?.get('type'),
   });
   if (!formData || !fields.success) {
     return Response.json({ error: '잘못된 요청입니다' }, { status: 400 });
   }
-  const { postId, type } = fields.data;
-  return Response.json(await uploadImage(formData, postId, type));
+  const { postId } = fields.data;
+  return Response.json(await uploadImage(formData, postId));
 }

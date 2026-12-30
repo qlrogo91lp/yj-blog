@@ -1,13 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import { type MouseEvent, useState } from 'react';
 import type { Editor } from '@tiptap/core';
 import { Star, X } from 'lucide-react';
 import { isAssetUrl } from '@/lib/asset-url';
 import { cn } from '@/lib/utils';
 import { CoverConfirmDialog } from '../_components/cover-confirm-dialog';
 import { selectLocale, useNewPostStore } from '../_store';
-import { hasImage } from '../_utils/has-image';
+import { hasImage, isSameImage } from '../_utils/has-image';
 
 type Props = {
   editor: Editor;
@@ -18,7 +18,9 @@ type Props = {
 
 /** 본문 사진 왼쪽 위에서 대표 사진을 정하고 푼다. 대표 사진은 두 언어가 함께 써서 영어판에서는 바꿀 수 없다 */
 export function CoverButtonAction({ editor, src, selected }: Props) {
-  const isCover = useNewPostStore((s) => s.thumbnailUrl === src);
+  const isCover = useNewPostStore(
+    (s) => !!s.thumbnailUrl && isSameImage(s.thumbnailUrl, src)
+  );
   const isReadOnly = useNewPostStore((s) => selectLocale(s) === 'en');
   const setThumbnailUrl = useNewPostStore((s) => s.setThumbnailUrl);
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
@@ -39,9 +41,16 @@ export function CoverButtonAction({ editor, src, selected }: Props) {
     </>
   );
 
-  if (!canChange) return <span className={className}>{label}</span>;
+  // 표시를 잡고 끌어도 사진이 끌리게 한다
+  if (!canChange) {
+    return (
+      <span className={cn(className, 'pointer-events-none')}>{label}</span>
+    );
+  }
 
-  const handleClick = () => {
+  const handleClick = (e: MouseEvent) => {
+    // 두 번 누르기의 첫 번째는 사진을 고르고, 두 번째가 그 자리에 뜬 이 버튼에 온다
+    if (e.detail > 1) return;
     if (isCover) {
       setThumbnailUrl(null);
       return;
@@ -60,7 +69,11 @@ export function CoverButtonAction({ editor, src, selected }: Props) {
         type="button"
         aria-label={isCover ? '대표 사진 해제' : '대표 사진으로 정하기'}
         onClick={handleClick}
-        className={cn(className, 'cursor-pointer')}
+        // 고르지 않은 사진을 누르는 순간 이 버튼이 떠서, 그대로 끌면 사진 대신 버튼이 잡힌다
+        className={cn(
+          className,
+          'cursor-pointer peer-active:pointer-events-none'
+        )}
       >
         {label}
         {isCover && <X size={16} className="-mr-1" />}
