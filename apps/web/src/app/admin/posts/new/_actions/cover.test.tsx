@@ -134,6 +134,15 @@ describe('사진 위의 대표 버튼', () => {
     expect(cover()).toBe(url('b'));
   });
 
+  it('두 번 누르기의 두 번째 누름으로는 대표가 바뀌지 않는다', () => {
+    open(single('a'), null);
+    renderButton('a');
+    fireEvent.click(coverButton()!, { detail: 2 });
+    expect(cover()).toBeNull();
+    fireEvent.click(coverButton()!, { detail: 1 });
+    expect(cover()).toBe(url('a'));
+  });
+
   it('영어판에서는 표시만 보이고 누를 수 없다', () => {
     open(single('a') + single('b'), url('a'), openedEnglish.english);
     const { unmount } = renderButton('a');
@@ -157,6 +166,19 @@ describe('본문에 없는 대표 사진', () => {
 
     act(() => store().setThumbnailUrl(null));
     expect(outsideLine()).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['단일 사진', single],
+    ['사진 묶음', gallery],
+  ])('한글 파일 이름의 %s은 주소 표기가 달라도 같은 사진이다', (_, build) => {
+    const raw = url('지갑');
+    open(build(encodeURI('지갑')) + '<p>글</p>', raw);
+    render(<OutsideCoverAction />);
+    expect(outsideLine()).not.toBeInTheDocument();
+    renderButton(encodeURI(raw));
+    expect(coverButton()).toHaveAccessibleName('대표 사진 해제');
+    expect(cover()).toBe(raw);
   });
 
   it('편집기가 나중에 준비돼도 본문을 건드리기 전에 줄이 나온다', () => {
