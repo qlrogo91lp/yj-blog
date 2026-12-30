@@ -36,6 +36,16 @@ describe('next.config CSP', () => {
     expect(connectSrc).toContain('https://*.analytics.google.com');
   });
 
+  it('img-src가 올리는 중인 사진의 임시 주소를 허용한다', async () => {
+    const csp = await getCspHeaderValue();
+    expect(getDirective(csp, 'img-src')).toEqual([
+      "'self'",
+      'data:',
+      'blob:',
+      'https:',
+    ]);
+  });
+
   it('기존 Clerk 허용 항목이 유지된다', async () => {
     const csp = await getCspHeaderValue();
     const scriptSrc = getDirective(csp, 'script-src');
