@@ -2,7 +2,9 @@ import { revalidateTag } from 'next/cache';
 import { eq } from 'drizzle-orm';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { db } from '@/db';
+import { selectEnglishVersion } from '@/db/queries/post-translations';
 import { comments, postImages, postTranslations, posts } from '@/db/schema';
+import { getContentKey } from '@/lib/content-key';
 import { deleteR2Objects } from '@/lib/r2';
 import { editTranslationStatus } from './edit-translation-status';
 import { removeTranslation } from './remove-translation';
@@ -22,6 +24,11 @@ vi.mock('@/db', async () => {
 });
 
 let postId: number;
+/** 편집 화면을 열 때 받는 표시 */
+const readSeen = async () => {
+  const english = (await selectEnglishVersion(postId))!.english!;
+  return [english.version, getContentKey(english)];
+};
 const readPost = async () =>
   (await db.select().from(posts).where(eq(posts.id, postId)))[0];
 
@@ -72,7 +79,9 @@ it('잘못된 상태나 영어판이 없는 글은 거절한다', async () => {
 it('영어판을 지워도 한국어판, 댓글, 사진 기록과 파일이 남는다', async () => {
   const before = await readPost();
 
-  expect(await removeTranslation(postId)).toEqual({ success: true });
+  expect(await removeTranslation(postId, await readSeen())).toEqual({
+    success: true,
+  });
 
   expect(await db.select().from(postTranslations)).toEqual([]);
   expect(await readPost()).toEqual(before);
@@ -81,8 +90,24 @@ it('영어판을 지워도 한국어판, 댓글, 사진 기록과 파일이 남�
   expect(deleteR2Objects).not.toHaveBeenCalled();
   expect(revalidateTag).toHaveBeenCalledWith('posts', { expire: 0 });
 
-  expect(await removeTranslation(postId)).toEqual({
+  expect(await removeTranslation(postId, [])).toEqual({
     success: false,
     error: '영어판을 찾을 수 없습니다',
   });
+});
+
+it('화면이 모르는 내용이 저장돼 있으면 지우지 않고, 발행 상태만 바뀌었으면 지운다', async () => {
+  const seen = await readSeen();
+  const updatedAt = new Date(Date.now() + 1000);
+  await db.update(postTranslations).set({ title: 'By Writer', updatedAt });
+  expect(await removeTranslation(postId, seen)).toMatchObject({
+    success: false,
+    error: '영어판이 다른 곳에서 바뀌어 지우지 않았습니다',
+    conflict: { title: 'By Writer' },
+  });
+  expect(await db.select().from(postTranslations)).toHaveLength(1);
+
+  await db.update(postTranslations).set({ title: 'Title' });
+  await editTranslationStatus(postId, 'published');
+  expect(await removeTranslation(postId, seen)).toEqual({ success: true });
 });

@@ -13,6 +13,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { useNewPostStore } from '../_store';
+import { reportSaveFailure } from '../_utils/report-save-failure';
 
 /** 영어판만 내리거나 지운다. 아직 저장한 적이 없으면 내리거나 지울 것이 없어 보이지 않는다 */
 export function EnglishManageAction() {
@@ -39,7 +40,9 @@ export function EnglishManageAction() {
     const result = await removeEnglish();
     setIsDeleting(false);
     if (!result.success) {
-      toast.error(result.error);
+      // 어느 글을 남길지 고르는 창이 이어서 뜬다. 이 창이 남아 있으면 그 위에 겹친다
+      if (result.conflict) setIsDeleteOpen(false);
+      reportSaveFailure({ ...result, isConflict: !!result.conflict });
       return;
     }
     toast.success('영어판을 지웠습니다');

@@ -151,6 +151,8 @@ describe('다른 곳에서 바뀐 영어판', () => {
     });
     expect(dialog).toHaveTextContent('By Writer');
     expect(dialog).toHaveTextContent('Mine');
+    expect(dialog).toHaveTextContent(`${conflicted.error}.`);
+    expect(dialog).not.toHaveTextContent('바로 공개됩니다');
     expect(toast.error).not.toHaveBeenCalled();
     expect(store().title).toBe('Mine');
 
@@ -228,7 +230,7 @@ describe('영어판 관리', () => {
     expect(removeTranslation).not.toHaveBeenCalled();
 
     await click(inDialog('영어판 지우기'));
-    expect(removeTranslation).toHaveBeenCalledExactlyOnceWith(1);
+    expect(removeTranslation).toHaveBeenCalledExactlyOnceWith(1, ['v1']);
     expect(push).toHaveBeenCalledWith('/admin/posts');
   });
 
@@ -243,5 +245,34 @@ describe('영어판 관리', () => {
 
     expect(toast.error).toHaveBeenCalledWith('삭제에 실패했습니다');
     expect(push).not.toHaveBeenCalled();
+  });
+
+  it('그 사이 바뀐 영어판이면 지우지 않은 까닭과 두 글을 보여 주고, 저장된 글을 연 뒤에는 지운다', async () => {
+    vi.mocked(removeTranslation)
+      .mockResolvedValueOnce({
+        success: false,
+        error: '영어판이 다른 곳에서 바뀌어 지우지 않았습니다',
+        conflict: { ...writerDraft, status: 'published' },
+      })
+      .mockResolvedValueOnce({ success: true });
+    render(editor);
+    await click(button('지우기'));
+    await click(inDialog('영어판 지우기'));
+
+    // 지우기 창은 닫히고 고르는 창만 남는다
+    const dialog = screen.getByRole('dialog', {
+      name: '영어판이 다른 곳에서 바뀌었습니다',
+    });
+    expect(dialog).toHaveAccessibleDescription(
+      /영어판이 다른 곳에서 바뀌어 지우지 않았습니다\. .*내 글로 저장하면 블로그에 바로 공개됩니다/
+    );
+    expect(dialog).toHaveTextContent('By Writer');
+    expect(push).not.toHaveBeenCalled();
+
+    await click(inDialog('저장된 글 열기'));
+    await click(button('지우기'));
+    await click(inDialog('영어판 지우기'));
+    expect(removeTranslation).toHaveBeenLastCalledWith(1, writerDraft.seen);
+    expect(push).toHaveBeenCalledWith('/admin/posts');
   });
 });
