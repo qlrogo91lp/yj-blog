@@ -36,6 +36,8 @@ type State = {
   status: 'draft' | 'published';
   publishedAt: Date | null;
   saveStatus: SaveStatus;
+  /** 마지막 저장이 실패한 까닭. 자동 저장의 실패도 화면에 남긴다 */
+  saveError: string | null;
   lastSavedAt: Date | null;
   changeCount: number;
   savedChangeCount: number;
@@ -43,8 +45,6 @@ type State = {
   openCount: number;
   /** 답을 기다리는 사진·태그 작업 수. 저장은 이 작업이 글에 반영된 뒤 내용을 읽는다 */
   pendingEditCount: number;
-  /** 올렸지만 아직 본문에 넣지 않은 사진. 저장할 때 안 쓰는 사진으로 지워지지 않게 한다 */
-  unplacedPhotoUrl: string | null;
 };
 
 type Action = {
@@ -63,7 +63,6 @@ type Action = {
   setPublishedAt: (date: Date | null) => void;
   setSaveStatus: (status: SaveStatus) => void;
   setLastSavedAt: (date: Date) => void;
-  setUnplacedPhotoUrl: (url: string | null) => void;
   reset: () => void;
   initializePost: (data: {
     postId: number;
@@ -160,12 +159,12 @@ export const useNewPostStore = create<State & Action>((set, get) => ({
   publishedAt: null,
 
   saveStatus: 'idle',
+  saveError: null,
   lastSavedAt: null,
   changeCount: 0,
   savedChangeCount: 0,
   openCount: 0,
   pendingEditCount: 0,
-  unplacedPhotoUrl: null,
 
   setPostId: (postId) => set({ postId }),
   setTitle: (title) => set((s) => ({ title, changeCount: s.changeCount + 1 })),
@@ -189,7 +188,6 @@ export const useNewPostStore = create<State & Action>((set, get) => ({
   setPublishedAt: (publishedAt) => set({ publishedAt }),
   setSaveStatus: (saveStatus) => set({ saveStatus }),
   setLastSavedAt: (lastSavedAt) => set({ lastSavedAt }),
-  setUnplacedPhotoUrl: (unplacedPhotoUrl) => set({ unplacedPhotoUrl }),
   reset: () =>
     set((s) => ({
       postId: null,
@@ -206,12 +204,12 @@ export const useNewPostStore = create<State & Action>((set, get) => ({
       status: 'draft',
       publishedAt: null,
       saveStatus: 'idle',
+      saveError: null,
       lastSavedAt: null,
       changeCount: 0,
       savedChangeCount: 0,
       openCount: s.openCount + 1,
       pendingEditCount: 0,
-      unplacedPhotoUrl: null,
     })),
   initializePost: (data) => {
     const sending = sendingPosts.get(data.postId);
@@ -220,12 +218,12 @@ export const useNewPostStore = create<State & Action>((set, get) => ({
       ...sending?.content,
       isGeneratingExcerpt: false,
       saveStatus: 'idle',
+      saveError: null,
       lastSavedAt: null,
       changeCount: sending ? reopenedChangeCount : 0,
       savedChangeCount: 0,
       openCount: s.openCount + 1,
       pendingEditCount: 0,
-      unplacedPhotoUrl: null,
     }));
     if (sending) sending.reopenCount = get().openCount;
   },
@@ -270,7 +268,7 @@ export const useNewPostStore = create<State & Action>((set, get) => ({
     const { openCount } = get();
     const isCurrent = () => get().openCount === openCount;
     // 첫 await 전에 잠근다 — 그 뒤에 잠그면 같은 순간의 두 호출이 모두 위 검사를 지난다
-    set({ saveStatus: 'saving' });
+    set({ saveStatus: 'saving', saveError: null });
 
     try {
       // 동적 import: save-post.ts는 'use server' 파일로 db/index.ts(neon 호출)를 정적 참조하면
@@ -312,7 +310,6 @@ export const useNewPostStore = create<State & Action>((set, get) => ({
                 ...content,
                 postId: state.postId,
                 slug,
-                unplacedPhotoUrl: state.unplacedPhotoUrl,
                 intent,
               })
           );
@@ -355,26 +352,23 @@ export const useNewPostStore = create<State & Action>((set, get) => ({
           }
 
           // 저장되지 않았다는 답을 받았으므로, 다음 저장은 고친 제목으로 slug를 다시 만든다. 시각으로 만든
-          // slug는 다른 글과 겹칠 일이 없으므로, 발행이 거절됐다면 브라우저가 스스로 다시 보낸 요청일 수
-          // 있다. 그때 비우면 다음 발행에서 공개 글이 하나 더 생긴다
-          const isMaybePublished =
-            intent === 'publish' && /^post-\d{13}$/.test(slug);
+          // slug는 다른 글과 겹칠 일이 없으므로, 거절됐다면 브라우저가 스스로 다시 보낸 요청이고 앞의 요청은
+          // 저장됐을 수 있다. 그때 비우면 다음 저장에서 글이 하나 더 생긴다
+          const isMaybeSaved = /^post-\d{13}$/.test(slug);
           const shouldClearSlug =
-            isSlugKept && !isMaybePublished && get().slug === slug;
+            isSlugKept && !isMaybeSaved && get().slug === slug;
           if (shouldClearSlug) set({ slug: '' });
-          set({ saveStatus: 'error' });
+          set({ saveStatus: 'error', saveError: result.error });
           return { success: false, error: result.error };
         }
       );
     } catch {
       // 연결 끊김·서버 오류·새 배포처럼 응답을 받지 못한 경우. 잠근 채 두면 다시 저장할 수 없다.
       // 서버에는 저장됐을 수 있으므로 실패했다고 단정하지 않는다
-      if (isCurrent()) set({ saveStatus: 'error' });
-      return {
-        success: false,
-        error:
-          '응답을 받지 못했습니다. 저장됐을 수 있으니 글 목록에서 확인해 주세요',
-      };
+      const error =
+        '응답을 받지 못했습니다. 저장됐을 수 있으니 글 목록에서 확인해 주세요';
+      if (isCurrent()) set({ saveStatus: 'error', saveError: error });
+      return { success: false, error };
     }
   },
 }));

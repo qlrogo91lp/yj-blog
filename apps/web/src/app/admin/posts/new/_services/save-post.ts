@@ -24,8 +24,6 @@ type SavePostInput = {
   excerpt?: string;
   metaTitle?: string;
   thumbnailUrl?: string | null;
-  /** 올렸지만 아직 본문에 넣지 않은 사진. 저장할 때 사진을 지우지 않아 지금은 쓰지 않는다 */
-  unplacedPhotoUrl?: string | null;
   categoryId: number | null;
   seriesId: number | null;
   tagIds?: number[];

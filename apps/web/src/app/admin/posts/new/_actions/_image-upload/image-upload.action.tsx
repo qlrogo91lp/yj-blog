@@ -28,7 +28,6 @@ export function ImageUploadDialogAction({ editor, open, onOpenChange }: Props) {
   const [isUploading, setIsUploading] = useState(false);
   const runEdit = useNewPostStore((s) => s.runEdit);
   const uploadPhoto = useNewPostStore((s) => s.uploadPhoto);
-  const setUnplacedPhotoUrl = useNewPostStore((s) => s.setUnplacedPhotoUrl);
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -43,8 +42,6 @@ export function ImageUploadDialogAction({ editor, open, onOpenChange }: Props) {
       if (!result) return;
       if ('url' in result) {
         setUrl(result.url);
-        // "삽입"을 누르기 전에 저장돼도 이 사진이 정리되지 않게 한다
-        setUnplacedPhotoUrl(result.url);
       } else {
         toast.error(result.error);
       }
@@ -56,7 +53,6 @@ export function ImageUploadDialogAction({ editor, open, onOpenChange }: Props) {
     e.preventDefault();
     if (!editor || !url) return;
     editor.chain().focus().setImage({ src: url }).run();
-    setUnplacedPhotoUrl(null);
     setUrl('');
     onOpenChange(false);
   };
