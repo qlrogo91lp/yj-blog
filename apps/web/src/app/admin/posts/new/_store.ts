@@ -38,7 +38,13 @@ type SubmitResult =
       isPhotoMissing?: true;
     };
 
-type UploadPhotoResult = { url: string } | { error: string };
+type UploadPhotoResult =
+  | { url: string }
+  | {
+      error: string;
+      /** 제한 시간이 지나도록 답이 없어 끊었는지 */
+      isNoAnswer?: true;
+    };
 
 type ManageResult =
   | { success: true }
@@ -349,8 +355,14 @@ export const useNewPostStore = create<State & Action>((set, get) => ({
         // 새 글의 첫 사진이면 서버가 만든 초안에 이어서 저장한다
         if (get().postId === null) set({ postId: result.postId });
         return { url: result.url };
-      } catch {
-        return isCurrent() ? { error: '업로드에 실패했습니다' } : null;
+      } catch (error) {
+        if (!isCurrent()) return null;
+        const isNoAnswer =
+          error instanceof DOMException && error.name === 'AbortError';
+        return {
+          error: '업로드에 실패했습니다',
+          ...(isNoAnswer && { isNoAnswer }),
+        };
       }
     });
   },

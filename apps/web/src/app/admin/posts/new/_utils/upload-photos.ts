@@ -242,6 +242,8 @@ async function uploadOne(editor: Editor, id: string, isCurrent: () => boolean) {
 
   if ('error' in result) {
     store().patchPhoto(id, { status: 'failed' });
+    // 답이 없으면 뒤의 사진도 그럴 것이다. 장마다 기다리면 그동안 저장과 발행이 멈춘다
+    if (result.isNoAnswer) failWaitingPhotos();
     // 로그인이 풀린 것처럼 다시 시도해도 안 되는 까닭은 알려 준다
     if (result.error !== defaultUploadError) toast.error(result.error);
     return;
@@ -260,6 +262,12 @@ async function uploadOne(editor: Editor, id: string, isCurrent: () => boolean) {
     uploadedNoticeMs
   );
   showRemote(id, result.url);
+}
+
+function failWaitingPhotos() {
+  for (const [id, { status }] of Object.entries(store().photos)) {
+    if (status === 'waiting') store().patchPhoto(id, { status: 'failed' });
+  }
 }
 
 /** 올라간 사진을 다 받으면 임시 주소 대신 보여 준다. 받지 못하면 붙여넣은 사진을 계속 보여 준다 */

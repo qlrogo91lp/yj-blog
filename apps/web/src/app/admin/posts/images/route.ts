@@ -8,6 +8,18 @@ const fieldsSchema = z.object({
 });
 
 /**
+ * 이 사이트의 화면이 보낸 요청인지. sec-fetch-site를 보내지 않는 브라우저(Safari 16.3까지)는 Server Action처럼
+ * Origin을 대조한다.
+ */
+function isSameOrigin({ headers }: NextRequest): boolean {
+  const site = headers.get('sec-fetch-site');
+  if (site) return site === 'same-origin';
+  const origin = headers.get('origin');
+  const host = headers.get('x-forwarded-host') ?? headers.get('host');
+  return !!origin && URL.canParse(origin) && new URL(origin).host === host;
+}
+
+/**
  * 편집 화면의 사진 업로드.
  *
  * Server Action으로 두지 않는다. Next는 한 화면의 Server Action을 하나씩 차례로 보내므로, 답이 오지 않는
@@ -17,9 +29,7 @@ export async function POST(request: NextRequest) {
   if (!(await isAdmin())) {
     return Response.json({ error: '인증이 필요합니다' }, { status: 401 });
   }
-  // Server Action처럼 다른 출처에서 보낸 요청은 받지 않는다
-  const site = request.headers.get('sec-fetch-site');
-  if (site && site !== 'same-origin') {
+  if (!isSameOrigin(request)) {
     return Response.json(
       { error: '허용하지 않는 요청입니다' },
       { status: 403 }

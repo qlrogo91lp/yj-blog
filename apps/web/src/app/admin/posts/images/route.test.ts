@@ -58,6 +58,27 @@ describe('POST /admin/posts/images', () => {
     }
   );
 
+  it.each([
+    ['https://example.test', 200],
+    ['https://evil.test', 403],
+    ['https://assets.example.test', 403],
+    ['null', 403],
+  ])(
+    'sec-fetch-site를 보내지 않는 브라우저는 Origin(%s)으로 확인한다',
+    async (origin, status) => {
+      const body = new FormData();
+      body.append('file', new File(['x'], 'a.png', { type: 'image/png' }));
+      const response = await POST(
+        new NextRequest('https://example.test/admin/posts/images', {
+          method: 'POST',
+          body,
+          headers: { origin, host: 'example.test' },
+        })
+      );
+      expect(response.status).toBe(status);
+    }
+  );
+
   it('글 번호가 이상하면 올리지 않는다', async () => {
     expect((await send({ postId: 'x' })).status).toBe(400);
     expect(uploadImage).not.toHaveBeenCalled();
