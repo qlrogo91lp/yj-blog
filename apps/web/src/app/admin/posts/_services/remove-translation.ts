@@ -6,7 +6,7 @@ import {
 } from '@/db/queries/post-translations';
 import { isAdmin } from '@/lib/admin-auth';
 import { getContentKey } from '@/lib/content-key';
-import { revalidatePostCaches } from '@/lib/revalidate-posts';
+import { revalidateHiddenPost } from '@/lib/revalidate-posts';
 import type { EnglishDraft } from '@/types';
 import { toEnglishDraft } from '../new/_utils/to-english-draft';
 
@@ -53,7 +53,7 @@ export async function removeTranslation(
       };
     }
 
-    revalidatePostCaches();
+    revalidateHiddenPost();
     return { success: true };
   } catch {
     return { success: false, error: '삭제에 실패했습니다' };

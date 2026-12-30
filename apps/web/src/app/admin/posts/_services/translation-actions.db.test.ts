@@ -1,4 +1,5 @@
 import { revalidateTag } from 'next/cache';
+import { after } from 'next/server';
 import { eq } from 'drizzle-orm';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { db } from '@/db';
@@ -12,6 +13,7 @@ import { removeTranslation } from './remove-translation';
 vi.mock('@clerk/nextjs/server', () => ({
   auth: vi.fn(async () => ({ userId: 'user_test' })),
 }));
+vi.mock('next/server', () => ({ after: vi.fn() }));
 vi.mock('next/cache', () => ({
   unstable_cache: (fn: unknown) => fn,
   revalidateTag: vi.fn(),
@@ -34,6 +36,7 @@ const readPost = async () =>
 
 beforeEach(async () => {
   vi.mocked(revalidateTag).mockClear();
+  vi.mocked(after).mockClear();
   await db.delete(posts);
   [{ id: postId }] = await db
     .insert(posts)
@@ -60,10 +63,13 @@ it('영어판의 발행 상태만 바꾸고 공개 화면을 갱신한다', asyn
     publishedAt: expect.any(Date),
   });
   expect(revalidateTag).toHaveBeenCalledWith('posts', { expire: 0 });
+  expect(after).not.toHaveBeenCalled();
   expect(await editTranslationStatus(postId, 'draft')).toMatchObject({
     success: true,
     status: 'draft',
   });
+  // 내릴 때만 나중에 한 번 더 비운다
+  expect(after).toHaveBeenCalledOnce();
   expect(await readPost()).toEqual(before);
 });
 
@@ -89,6 +95,7 @@ it('영어판을 지워도 한국어판, 댓글, 사진 기록과 파일이 남�
   expect(await db.select().from(postImages)).toHaveLength(1);
   expect(deleteR2Objects).not.toHaveBeenCalled();
   expect(revalidateTag).toHaveBeenCalledWith('posts', { expire: 0 });
+  expect(after).toHaveBeenCalledOnce();
 
   expect(await removeTranslation(postId, [])).toEqual({
     success: false,
@@ -105,6 +112,8 @@ it('화면이 모르는 내용이 저장돼 있으면 지우지 않고, 발행 �
     error: '영어판이 다른 곳에서 바뀌어 지우지 않았습니다',
     conflict: { title: 'By Writer' },
   });
+  expect(revalidateTag).not.toHaveBeenCalled();
+  expect(after).not.toHaveBeenCalled();
   expect(await db.select().from(postTranslations)).toHaveLength(1);
 
   await db.update(postTranslations).set({ title: 'Title' });
