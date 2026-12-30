@@ -5,7 +5,7 @@ import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
 import { CACHE_TAGS } from '@/db/cache-tags';
 import { insertComment, selectCommentEmail } from '@/db/queries/comments';
-import { selectPostBySlug } from '@/db/queries/posts';
+import { selectPostById } from '@/db/queries/posts';
 import { getBlogSettings } from '@/db/queries/settings';
 import { isAdmin } from '@/lib/admin-auth';
 import { sendReplyNotification } from '@/lib/email';
@@ -44,7 +44,7 @@ export async function addAdminReply(
     });
 
     const [post, parent] = await Promise.all([
-      selectPostBySlug(postSlug),
+      selectPostById(postId),
       selectCommentEmail(parentId),
     ]);
 
@@ -52,7 +52,8 @@ export async function addAdminReply(
       await sendReplyNotification({
         to: parent.email,
         postTitle: post.title,
-        postSlug,
+        // postSlug는 브라우저가 보낸 값이라 메일 링크에 쓰지 않는다
+        postSlug: post.slug,
         authorName,
         replyContent: parsed.data.content,
       }).catch(() => {});

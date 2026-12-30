@@ -103,6 +103,21 @@ export async function insertComment(data: {
 }
 
 /**
+ * 댓글이 달린 글의 번호. 지운 댓글도 찾는다
+ */
+export async function selectCommentPostId(
+  commentId: number
+): Promise<number | undefined> {
+  const result = await db
+    .select({ postId: comments.postId })
+    .from(comments)
+    .where(eq(comments.id, commentId))
+    .limit(1);
+
+  return result[0]?.postId;
+}
+
+/**
  * 비밀번호 확인용 조회 (서버 전용)
  */
 export async function selectCommentPasswordHash(
