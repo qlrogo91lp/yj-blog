@@ -1,3 +1,4 @@
+import { revalidateTag } from 'next/cache';
 import { asc } from 'drizzle-orm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '@/db';
@@ -28,6 +29,7 @@ let postId: number;
 const readComments = () => db.select().from(comments).orderBy(asc(comments.id));
 
 beforeEach(async () => {
+  vi.mocked(revalidateTag).mockClear();
   vi.mocked(sendReplyNotification).mockClear();
   await db.delete(posts);
   const [post] = await db
@@ -62,6 +64,17 @@ describe('댓글 쓰기와 삭제', () => {
     expect(sendReplyNotification).not.toHaveBeenCalled();
   });
 
+  it('지워진 댓글에 답글이 달리면 알리지 않는다', async () => {
+    const email = 'parent@example.com';
+    await addComment(postId, 'post', { ...input, email });
+    const [parent] = await readComments();
+    await removeComment(parent.id, 'post', { password: 'secret' });
+
+    const reply = { ...input, parentId: parent.id };
+    expect(await addComment(postId, 'post', reply)).toEqual({ success: true });
+    expect(sendReplyNotification).not.toHaveBeenCalled();
+  });
+
   it('비밀번호가 맞을 때만 지운다', async () => {
     await addComment(postId, 'post', input);
     const [comment] = await readComments();
@@ -75,6 +88,20 @@ describe('댓글 쓰기와 삭제', () => {
       await removeComment(comment.id, 'post', { password: 'secret' })
     ).toStrictEqual({ success: true });
     expect((await readComments())[0].isDeleted).toBe(true);
+  });
+
+  it('쓰거나 지우면 댓글 캐시를 바로 만료시킨다', async () => {
+    await addComment(postId, 'post', input);
+    expect(vi.mocked(revalidateTag).mock.calls).toEqual([
+      ['comments', { expire: 0 }],
+    ]);
+
+    vi.mocked(revalidateTag).mockClear();
+    const [comment] = await readComments();
+    await removeComment(comment.id, 'post', { password: 'secret' });
+    expect(vi.mocked(revalidateTag).mock.calls).toEqual([
+      ['comments', { expire: 0 }],
+    ]);
   });
 
   it('없는 댓글은 지울 수 없다', async () => {

@@ -59,7 +59,7 @@ export async function addAdminReply(
     }
 
     // 관리자 답글에는 Discord 알림(sendCommentNotification)을 태우지 않는다 — 본인 답글까지 울리면 소음이다
-    revalidateTag(CACHE_TAGS.comments, 'max');
+    revalidateTag(CACHE_TAGS.comments, { expire: 0 });
     revalidatePath(`/posts/${postSlug}`);
     revalidatePath('/admin/comments');
     return { success: true };

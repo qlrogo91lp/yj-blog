@@ -61,7 +61,7 @@ export async function addComment(
 
     // selectCommentsByPostId가 unstable_cache로 감싸져 있어 revalidatePath만으로는
     // 캐시 엔트리가 무효화되지 않는다. 태그 무효화가 반드시 함께 필요하다.
-    revalidateTag(CACHE_TAGS.comments, 'max');
+    revalidateTag(CACHE_TAGS.comments, { expire: 0 });
     revalidatePath(`/posts/${postSlug}`);
     return { success: true };
   } catch {
