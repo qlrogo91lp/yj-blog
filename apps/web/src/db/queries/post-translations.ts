@@ -160,6 +160,12 @@ export async function selectPublicPost(
   return preferred === 'en' ? (english ?? korean) : (korean ?? english);
 }
 
+/** 글에 영어판을 붙일 때 쓰는 join 조건. 초안도 붙는다 */
+export const isEnglishOfPost = and(
+  eq(postTranslations.postId, posts.id),
+  eq(postTranslations.locale, 'en')
+);
+
 const isEnglishOf = (postId: number) =>
   and(eq(postTranslations.postId, postId), eq(postTranslations.locale, 'en'));
 
@@ -190,13 +196,7 @@ export async function selectEnglishVersion(postId: number) {
       ), '[]'::json)`,
     })
     .from(posts)
-    .leftJoin(
-      postTranslations,
-      and(
-        eq(postTranslations.postId, posts.id),
-        eq(postTranslations.locale, 'en')
-      )
-    )
+    .leftJoin(postTranslations, isEnglishOfPost)
     .where(eq(posts.id, postId))
     .limit(1);
   if (!row) return null;

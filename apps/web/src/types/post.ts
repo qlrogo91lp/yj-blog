@@ -23,10 +23,12 @@ export type PostWithCategoryAndTags = Post & {
   tags: TagSummary[];
 };
 
-/** 어드민 글 목록 행 — 카테고리 + 댓글 수 + 태그명 집계 */
+/** 어드민 글 목록 행 — 카테고리 + 댓글 수 + 태그명 집계 + 영어판 상태 */
 export type AdminPostRow = PostWithCategory & {
   commentCount: number;
   tagNames: string[];
+  /** 영어판이 없으면 null */
+  english: { status: 'draft' | 'published'; views: number } | null;
 };
 
 // 글 생성/수정 폼 스키마
