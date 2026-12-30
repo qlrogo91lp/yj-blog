@@ -126,7 +126,12 @@ export async function savePost(input: SavePostInput): Promise<SavePostResult> {
     }
   } catch (error) {
     if (findConstraint(error) === 'posts_slug_unique') {
-      return { success: false, error: '이미 사용 중인 slug입니다' };
+      // 저장은 됐는데 답이 끊긴 뒤 다시 저장해도 여기로 온다
+      return {
+        success: false,
+        error:
+          '이미 사용 중인 slug입니다. 이미 저장된 글일 수 있습니다. 글 목록에서 확인하거나, SEO 설정에서 slug를 바꿔 주세요',
+      };
     }
     return { success: false, error: '저장에 실패했습니다' };
   }

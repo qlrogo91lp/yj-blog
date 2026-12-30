@@ -98,7 +98,12 @@ describe('savePost — 글과 태그를 한 번에 저장한다', () => {
   it('slug가 겹칠 때만 slug를 안내한다', async () => {
     await save({ slug: 'taken' });
     const postId = await save();
-    const slugError = { success: false, error: '이미 사용 중인 slug입니다' };
+    const slugError = {
+      success: false,
+      error: expect.stringMatching(
+        /^이미 사용 중인 slug입니다\. 이미 저장된 글일 수 있습니다\./
+      ),
+    };
 
     expect(await savePost({ ...input, slug: 'taken' })).toEqual(slugError);
     expect(await savePost({ ...input, postId, slug: 'taken' })).toEqual(
