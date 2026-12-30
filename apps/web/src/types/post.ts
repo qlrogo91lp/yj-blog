@@ -57,3 +57,25 @@ export const postFormSchema = z.object({
 });
 
 export type PostFormValues = z.infer<typeof postFormSchema>;
+
+/** 영어판 저장. slug, 썸네일, 카테고리, 시리즈는 한국어판의 것을 쓰므로 받지 않는다 */
+export const translationFormSchema = postFormSchema.pick({
+  title: true,
+  content: true,
+  excerpt: true,
+  metaTitle: true,
+});
+
+/** 편집 화면에 채우는 영어판 */
+export type EnglishDraft = {
+  title: string;
+  content: string;
+  excerpt: string;
+  metaTitle: string;
+  tagIds: number[];
+  status: 'draft' | 'published';
+  publishedAt: Date | null;
+  updatedAt: Date;
+  /** 이 내용을 본 화면이 저장할 때 함께 보내는 표시. saveTranslation을 참고 */
+  seen: string[];
+};

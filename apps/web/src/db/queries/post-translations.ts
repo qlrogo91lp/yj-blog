@@ -1,5 +1,5 @@
 import { unstable_cache } from 'next/cache';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { CACHE_TAGS } from '@/db/cache-tags';
 import {
@@ -10,6 +10,7 @@ import {
   tags,
 } from '@/db/schema';
 import type { PostLocale } from '@/lib/post-locale';
+import { nextUpdatedAt, translationVersion } from './post-with-tags';
 
 const isPublishedEnglish = and(
   eq(postTranslations.locale, 'en'),
@@ -157,4 +158,92 @@ export async function selectPublicPost(
       ? null
       : { id, slug, title: englishTitle, locale: 'en' as const };
   return preferred === 'en' ? (english ?? korean) : (korean ?? english);
+}
+
+const isEnglishOf = (postId: number) =>
+  and(eq(postTranslations.postId, postId), eq(postTranslations.locale, 'en'));
+
+/**
+ * 관리자가 고칠 영어판. 초안도 읽는다. 내용, 태그, 버전이 서로 다른 시점의 값이 되지 않도록 한 문장으로 읽는다.
+ * 글이 없으면 null, 글은 있고 영어판이 없으면 english가 null이다.
+ */
+export async function selectEnglishVersion(postId: number) {
+  const [row] = await db
+    .select({
+      slug: posts.slug,
+      english: {
+        title: postTranslations.title,
+        content: postTranslations.content,
+        contentFormat: postTranslations.contentFormat,
+        excerpt: postTranslations.excerpt,
+        metaTitle: postTranslations.metaTitle,
+        status: postTranslations.status,
+        views: postTranslations.views,
+        publishedAt: postTranslations.publishedAt,
+        updatedAt: postTranslations.updatedAt,
+      },
+      version: translationVersion.as('version'),
+      tagIds: sql<number[]>`coalesce((
+        select json_agg(${postTranslationTags.tagId})
+        from ${postTranslationTags}
+        where ${postTranslationTags.translationId} = ${postTranslations.id}
+      ), '[]'::json)`,
+    })
+    .from(posts)
+    .leftJoin(
+      postTranslations,
+      and(
+        eq(postTranslations.postId, posts.id),
+        eq(postTranslations.locale, 'en')
+      )
+    )
+    .where(eq(posts.id, postId))
+    .limit(1);
+  if (!row) return null;
+
+  const { slug, english, version, tagIds } = row;
+  return { slug, english: english && { ...english, version, tagIds } };
+}
+
+export type EnglishVersion = NonNullable<
+  NonNullable<Awaited<ReturnType<typeof selectEnglishVersion>>>['english']
+>;
+
+/**
+ * 영어판의 발행 상태만 바꾼다. 처음 발행한 날짜를 남기고 한국어판은 건드리지 않는다. 영어판이 없으면 null.
+ */
+export async function updateTranslationStatus(
+  postId: number,
+  status: 'draft' | 'published'
+) {
+  const [updated] = await db
+    .update(postTranslations)
+    .set({
+      status,
+      publishedAt:
+        status === 'published'
+          ? sql`coalesce(${postTranslations.publishedAt}, now())`
+          : postTranslations.publishedAt,
+      updatedAt: nextUpdatedAt(postTranslations.updatedAt),
+    })
+    .where(isEnglishOf(postId))
+    .returning({
+      status: postTranslations.status,
+      publishedAt: postTranslations.publishedAt,
+      version: translationVersion,
+    });
+
+  return updated ?? null;
+}
+
+/**
+ * 영어판과 그 태그 연결을 지운다. 글, 댓글, 사진 기록은 남는다. 지운 것이 있으면 true.
+ */
+export async function deleteTranslation(postId: number): Promise<boolean> {
+  const deleted = await db
+    .delete(postTranslations)
+    .where(isEnglishOf(postId))
+    .returning({ id: postTranslations.id });
+
+  return deleted.length > 0;
 }
