@@ -11,7 +11,7 @@ export default function AdminPostsLoading() {
         {Array.from({ length: 5 }).map((_, i) => (
           <div
             key={i}
-            className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl border p-4 sm:flex-nowrap"
+            className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl border p-4 lg:flex-nowrap"
           >
             <Skeleton className="size-14 shrink-0 sm:size-20 rounded-xl" />
             <div className="min-w-0 flex-1 space-y-2">
@@ -19,7 +19,7 @@ export default function AdminPostsLoading() {
               <Skeleton className="h-4 w-96 max-w-full" />
               <Skeleton className="h-3 w-48 max-w-full" />
             </div>
-            <div className="flex w-full shrink-0 items-center justify-end gap-3 sm:w-auto">
+            <div className="flex w-full shrink-0 items-center justify-end gap-3 lg:w-auto">
               <Skeleton className="h-9 w-20" />
               <Skeleton className="h-14 w-14" />
               <Skeleton className="h-14 w-14" />

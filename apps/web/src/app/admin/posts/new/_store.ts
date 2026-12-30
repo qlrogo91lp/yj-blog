@@ -40,7 +40,14 @@ type SubmitResult =
 
 type UploadPhotoResult = { url: string } | { error: string };
 
-type ManageResult = { success: true } | { success: false; error: string };
+type ManageResult =
+  | { success: true }
+  | {
+      success: false;
+      error: string;
+      /** 다른 곳에서 바뀌어 지우지 않았을 때, 지금 저장돼 있는 영어판 */
+      conflict?: EnglishDraft;
+    };
 
 /** 영어판을 고칠 때만 쓰는 값 */
 type EnglishState = {
@@ -191,6 +198,8 @@ type SaveResult =
 /** 보내고 답을 기다리는 저장 */
 type SendingPost = {
   content: Partial<PostContent & Pick<State, 'slug'>>;
+  /** 영어판을 보낸 화면이 알던 표시와 보낸 내용의 표시 */
+  seen: string[];
   /** 서버가 답했거나 응답이 끊기면 끝난다 */
   settled: Promise<unknown>;
   /** 답을 기다리는 사이 같은 글을 다시 열었으면 그 화면의 openCount */
@@ -297,7 +306,14 @@ export const useNewPostStore = create<State & Action>((set, get) => ({
       ...data,
       ...sending?.content,
       english: english
-        ? { ...english, conflict: null, isConflictOpen: false }
+        ? {
+            ...english,
+            // 보낸 내용으로 열 때 서버가 새로 준 표시를 쓰면, 이 화면에 보이지 않은 다른 곳의 내용까지
+            // 아는 것이 되어 다음 저장이 묻지 않고 덮어쓴다
+            seen: sending?.seen ?? english.seen,
+            conflict: null,
+            isConflictOpen: false,
+          }
         : null,
       isGeneratingExcerpt: false,
       saveStatus: 'idle',
@@ -536,7 +552,7 @@ export const useNewPostStore = create<State & Action>((set, get) => ({
       const { removeTranslation } =
         await import('../_services/remove-translation');
       return {
-        result: await removeTranslation(postId),
+        result: await removeTranslation(postId, get().english?.seen ?? []),
         // 남은 내용을 저장하지 않은 것으로 세면 나가기 전에 묻거나 다시 저장한다
         toState: ({ changeCount }) => ({
           savedChangeCount: changeCount,
@@ -577,7 +593,16 @@ async function manageEnglish(
     return await enqueueRequest(openCount, async () => {
       await waitForSendingPost(get());
       const { result, toState } = await request(postId);
-      if (isCurrent() && result.success && toState) set(toState(get()));
+      if (!isCurrent()) return result;
+      if (result.success) {
+        if (toState) set(toState(get()));
+      } else if (result.conflict) {
+        const { conflict, error } = result;
+        set((s) => ({
+          saveError: error,
+          english: s.english && { ...s.english, conflict },
+        }));
+      }
       return result;
     });
   } catch {
@@ -666,7 +691,12 @@ async function trackSending(
 
   let settle = () => {};
   const settled = new Promise<void>((resolve) => (settle = resolve));
-  const sending: SendingPost = { content, settled, reopenCount: null };
+  const sending: SendingPost = {
+    content,
+    seen: state.english ? [...state.english.seen, getContentKey(state)] : [],
+    settled,
+    reopenCount: null,
+  };
   const key = getSendingKey(selectLocale(state), postId);
   sendingPosts.set(key, sending);
   try {
