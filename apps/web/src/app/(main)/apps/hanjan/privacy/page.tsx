@@ -45,7 +45,7 @@ export default function HanjanPrivacyPage() {
             times you toasted without drinking.
           </li>
           <li>
-            <strong>Place:</strong> the location where a session started and its
+            <strong>Place:</strong> the location saved with a session and its
             place name, if you allow location access. You can also type a place
             name yourself.
           </li>
