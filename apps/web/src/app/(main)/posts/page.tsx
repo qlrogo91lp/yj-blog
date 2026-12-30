@@ -70,7 +70,10 @@ export default async function PostsPage({ searchParams }: Props) {
         </Suspense>
         <Suspense>
           <CategoryFilterAction
-            categories={categoriesData}
+            categories={categoriesData.map(({ name, slug }) => ({
+              name,
+              slug,
+            }))}
             currentSlug={categorySlug}
           />
         </Suspense>

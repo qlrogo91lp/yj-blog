@@ -5,7 +5,8 @@ import { cn } from '@/lib/utils';
 import type { Category } from '@/types';
 
 type Props = {
-  categories: Category[];
+  /** 브라우저로 나가므로 화면에 쓰는 칸만 받는다 */
+  categories: Pick<Category, 'name' | 'slug'>[];
   currentSlug?: string;
 };
 
