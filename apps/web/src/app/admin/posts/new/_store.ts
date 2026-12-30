@@ -117,7 +117,6 @@ type Action = {
   /** runEdit 안에서 사진을 올린다. 그 사이 다른 글을 열었으면 null */
   uploadPhoto: (
     file: File,
-    type: 'thumbnail' | 'content',
     isCurrent: () => boolean
   ) => Promise<UploadPhotoResult | null>;
   /** save는 지금 발행 상태를 유지한 채 저장하고, publish는 공개한다 */
@@ -311,7 +310,7 @@ export const useNewPostStore = create<State & Action>((set, get) => ({
       }
     }
   },
-  uploadPhoto: async (file, type, isCurrent) => {
+  uploadPhoto: async (file, isCurrent) => {
     if (!isCurrent()) return null;
     return enqueueRequest(get().openCount, async () => {
       await waitForSendingPost(get());
@@ -320,7 +319,7 @@ export const useNewPostStore = create<State & Action>((set, get) => ({
         const { uploadImage } = await import('./_services/upload-image');
         const formData = new FormData();
         formData.append('file', file);
-        const result = await uploadImage(formData, get().postId, type);
+        const result = await uploadImage(formData, get().postId);
         if (!isCurrent()) return null;
         if (result.error !== undefined) return { error: result.error };
         // 새 글의 첫 사진이면 서버가 만든 초안에 이어서 저장한다

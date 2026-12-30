@@ -58,11 +58,7 @@ export function WysiwygEditorAction() {
         })
         .run();
 
-      const result = await uploadPhoto(
-        await compressImage(file),
-        'content',
-        isCurrent
-      );
+      const result = await uploadPhoto(await compressImage(file), isCurrent);
       if (!result) return true;
 
       if ('url' in result) {
@@ -116,7 +112,7 @@ export function WysiwygEditorAction() {
       for (const file of withinLimit) {
         const uploadFile = await compressImage(file);
         const size = await readImageSize(uploadFile);
-        const result = await uploadPhoto(uploadFile, 'content', isCurrent);
+        const result = await uploadPhoto(uploadFile, isCurrent);
         if (!result) return true;
         if ('url' in result) {
           uploaded.push({

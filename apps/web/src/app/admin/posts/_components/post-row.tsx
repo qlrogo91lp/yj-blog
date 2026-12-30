@@ -21,7 +21,7 @@ export function PostRow({ post }: Props) {
 
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl border p-4 lg:flex-nowrap">
-      <div className="bg-muted text-muted-foreground relative flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-xl text-xs sm:size-20">
+      <div className="bg-muted text-muted-foreground relative flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-xl text-center text-xs sm:size-20">
         {post.thumbnailUrl ? (
           <Image
             src={post.thumbnailUrl}
@@ -31,7 +31,7 @@ export function PostRow({ post }: Props) {
             className="object-cover"
           />
         ) : (
-          '썸네일 없음'
+          '대표 사진 없음'
         )}
       </div>
 

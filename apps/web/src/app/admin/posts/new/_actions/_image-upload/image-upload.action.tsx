@@ -34,11 +34,7 @@ export function ImageUploadDialogAction({ editor, open, onOpenChange }: Props) {
     if (!file) return;
     setIsUploading(true);
     await runEdit(async (isCurrent) => {
-      const result = await uploadPhoto(
-        await compressImage(file),
-        'content',
-        isCurrent
-      );
+      const result = await uploadPhoto(await compressImage(file), isCurrent);
       if (!result) return;
       if ('url' in result) {
         setUrl(result.url);
