@@ -2,7 +2,6 @@
 
 import { useState } from 'react';
 import type { Editor } from '@tiptap/react';
-import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
@@ -11,8 +10,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { EditorButton } from '../../_components/editor-button';
+import { EditorInput } from '../../_components/editor-input';
 
 type Props = {
   editor: Editor | null;
@@ -50,7 +50,7 @@ export function LinkDialogAction({ editor, open, onOpenChange }: Props) {
           <div className="grid gap-4 py-4">
             <div className="grid gap-2">
               <Label htmlFor="link-url">URL</Label>
-              <Input
+              <EditorInput
                 id="link-url"
                 placeholder="https://example.com"
                 value={url}
@@ -60,11 +60,15 @@ export function LinkDialogAction({ editor, open, onOpenChange }: Props) {
           </div>
           <DialogFooter>
             {editor?.isActive('link') && (
-              <Button type="button" variant="outline" onClick={handleRemove}>
+              <EditorButton
+                type="button"
+                variant="outline"
+                onClick={handleRemove}
+              >
                 링크 제거
-              </Button>
+              </EditorButton>
             )}
-            <Button type="submit">삽입</Button>
+            <EditorButton type="submit">삽입</EditorButton>
           </DialogFooter>
         </form>
       </DialogContent>

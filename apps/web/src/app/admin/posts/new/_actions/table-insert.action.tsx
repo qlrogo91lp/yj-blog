@@ -42,8 +42,8 @@ export function TableInsertAction({ editor }: Props) {
       <Tooltip>
         <TooltipTrigger asChild>
           <PopoverTrigger asChild>
-            <Toggle size="sm" aria-label="표">
-              <TableIcon size={16} />
+            <Toggle size="lg" aria-label="표">
+              <TableIcon className="size-5" />
             </Toggle>
           </PopoverTrigger>
         </TooltipTrigger>

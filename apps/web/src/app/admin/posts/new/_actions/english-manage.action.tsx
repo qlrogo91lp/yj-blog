@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
-import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
@@ -12,6 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { EditorButton } from '../_components/editor-button';
 import { useNewPostStore } from '../_store';
 
 /** 영어판만 내리거나 지운다. 아직 저장한 적이 없으면 내리거나 지울 것이 없어 보이지 않는다 */
@@ -63,14 +63,13 @@ export function EnglishManageAction() {
               영어 주소가 닫힙니다. 쓴 내용은 남고, 한국어판은 그대로입니다.
             </p>
           </div>
-          <Button
+          <EditorButton
             variant="outline"
-            size="sm"
             onClick={handleRevert}
             disabled={isBusy}
           >
             되돌리기
-          </Button>
+          </EditorButton>
         </div>
       )}
 
@@ -81,15 +80,14 @@ export function EnglishManageAction() {
             영어 제목, 본문, 태그가 지워집니다. 한국어판과 댓글은 그대로입니다.
           </p>
         </div>
-        <Button
+        <EditorButton
           variant="outline"
-          size="sm"
           className="text-destructive"
           onClick={() => setIsDeleteOpen(true)}
           disabled={isBusy}
         >
           지우기
-        </Button>
+        </EditorButton>
       </div>
 
       <Dialog open={isDeleteOpen} onOpenChange={handleOpenChange}>
@@ -102,20 +100,20 @@ export function EnglishManageAction() {
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button
+            <EditorButton
               variant="outline"
               onClick={() => handleOpenChange(false)}
               disabled={isDeleting}
             >
               취소
-            </Button>
-            <Button
+            </EditorButton>
+            <EditorButton
               variant="destructive"
               onClick={handleDelete}
               disabled={isBusy}
             >
               {isDeleting ? '지우는 중...' : '영어판 지우기'}
-            </Button>
+            </EditorButton>
           </DialogFooter>
         </DialogContent>
       </Dialog>

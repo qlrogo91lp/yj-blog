@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import type { Editor } from '@tiptap/react';
 import { toast } from 'sonner';
-import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
@@ -12,8 +11,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { EditorButton } from '../../_components/editor-button';
+import { EditorInput } from '../../_components/editor-input';
 import { useNewPostStore } from '../../_store';
 import { compressImage } from '../../_utils/compress-image';
 
@@ -70,7 +70,7 @@ export function ImageUploadDialogAction({ editor, open, onOpenChange }: Props) {
           <div className="grid gap-4 py-4">
             <div className="grid gap-2">
               <Label>파일 업로드</Label>
-              <Input
+              <EditorInput
                 type="file"
                 accept="image/*"
                 onChange={handleFileChange}
@@ -79,7 +79,7 @@ export function ImageUploadDialogAction({ editor, open, onOpenChange }: Props) {
             </div>
             <div className="grid gap-2">
               <Label htmlFor="image-url">또는 URL 직접 입력</Label>
-              <Input
+              <EditorInput
                 id="image-url"
                 placeholder="https://example.com/image.png"
                 value={url}
@@ -88,9 +88,9 @@ export function ImageUploadDialogAction({ editor, open, onOpenChange }: Props) {
             </div>
           </div>
           <DialogFooter>
-            <Button type="submit" disabled={!url || isUploading}>
+            <EditorButton type="submit" disabled={!url || isUploading}>
               {isUploading ? '업로드 중...' : '삽입'}
-            </Button>
+            </EditorButton>
           </DialogFooter>
         </form>
       </DialogContent>

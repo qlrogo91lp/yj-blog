@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import type { NodeViewProps } from '@tiptap/core';
 import { describe, expect, it, vi } from 'vitest';
+import { useNewPostStore } from '../../_store';
 import { GalleryNodeView } from './gallery-node-view';
 
 vi.mock('@tiptap/react', () => ({
@@ -72,6 +73,23 @@ describe('GalleryNodeView', () => {
     expect(
       screen.getAllByRole('button', { name: '오른쪽으로 이동' })[2]
     ).toBeDisabled();
+  });
+
+  it('올린 사진에는 장마다 대표 버튼이 뜨고 한 장만 대표가 된다', () => {
+    const src = (name: string) => `https://assets.yjlogs.com/images/${name}`;
+    useNewPostStore.getState().reset();
+    setup({
+      node: {
+        attrs: { images: images.map((i) => ({ ...i, src: src(i.src) })) },
+      },
+    } as unknown as Partial<NodeViewProps>);
+    fireEvent.click(
+      screen.getAllByRole('button', { name: '대표 사진으로 정하기' })[1]
+    );
+    expect(useNewPostStore.getState().thumbnailUrl).toBe(src('b.png'));
+    expect(
+      screen.getAllByRole('button', { name: '대표 사진 해제' })
+    ).toHaveLength(1);
   });
 
   it('선택되지 않으면 조작 바를 렌더하지 않는다', () => {

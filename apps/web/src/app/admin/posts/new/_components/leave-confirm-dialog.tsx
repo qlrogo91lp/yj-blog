@@ -1,4 +1,3 @@
-import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
@@ -7,6 +6,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { EditorButton } from './editor-button';
 
 type Props = {
   open: boolean;
@@ -32,10 +32,10 @@ export function LeaveConfirmDialog({
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
+          <EditorButton variant="outline" onClick={() => onOpenChange(false)}>
             취소
-          </Button>
-          <Button onClick={onConfirm}>나가기</Button>
+          </EditorButton>
+          <EditorButton onClick={onConfirm}>나가기</EditorButton>
         </DialogFooter>
       </DialogContent>
     </Dialog>

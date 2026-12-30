@@ -33,6 +33,7 @@ vi.mock('../_actions/wysiwyg-editor.action', () => ({
 }));
 vi.mock('../_providers/editor.provider', () => ({
   EditorProvider: ({ children }: { children: React.ReactNode }) => children,
+  useEditorContext: () => ({ editor: null }),
 }));
 vi.mock('../_handlers/leave-guard.handler', () => ({
   LeaveGuardHandler: () => null,
@@ -89,6 +90,29 @@ describe('영어판 편집 화면', () => {
       expect.objectContaining({ postId: 1, title: 'New', intent: 'save' })
     );
     expect(screen.getByText(/^영어판 저장됨/)).toBeInTheDocument();
+  });
+
+  it('분류, 태그, 제목 순서로 놓는다', () => {
+    render(
+      <PostEditor
+        init={null}
+        classification={<p>분류</p>}
+        tagPlaceholder="영어 태그를 입력하세요"
+        allTags={[]}
+      />
+    );
+    const order = [
+      screen.getByText('분류'),
+      screen.getByPlaceholderText('영어 태그를 입력하세요'),
+      screen.getByPlaceholderText('제목을 입력하세요'),
+      button('미리보기'),
+    ];
+    order.slice(1).forEach((element, i) => {
+      expect(
+        order[i].compareDocumentPosition(element) &
+          Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy();
+    });
   });
 
   it('발행은 한 번 더 묻고, 발행하면 영어 글 화면으로 간다', async () => {

@@ -8,7 +8,7 @@ type Props = {
   seriesName: string | null;
 };
 
-/** 영어판 편집 화면에서 한국어판의 카테고리, 시리즈, 썸네일을 보여 주기만 한다 */
+/** 영어판 편집 화면에서 한국어판의 대표 사진, 카테고리, 시리즈를 보여 주기만 한다 */
 export function SharedFieldsBox({
   postId,
   thumbnailUrl,
@@ -18,34 +18,38 @@ export function SharedFieldsBox({
   const categoryName =
     category &&
     (category.nameEn ? `${category.name}(${category.nameEn})` : category.name);
+  const summary = [
+    categoryName ?? '카테고리 없음',
+    seriesName ?? '시리즈 없음',
+    ...(thumbnailUrl ? [] : ['대표 사진 없음']),
+  ].join(' · ');
 
   return (
-    <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md border p-3 sm:flex-nowrap">
-      <div className="bg-muted text-muted-foreground relative flex h-14 w-24 shrink-0 items-center justify-center overflow-hidden rounded-md text-xs">
-        {thumbnailUrl ? (
+    <div className="mb-2">
+      <p className="text-muted-foreground mb-2 text-[13px]">
+        한국어판과 함께 쓰는 설정
+      </p>
+      <div className="bg-muted flex min-h-10 items-center gap-x-3 rounded-md px-1 pr-3 text-[15px]">
+        {thumbnailUrl && (
           <Image
             src={thumbnailUrl}
-            alt="썸네일"
-            fill
-            sizes="96px"
-            className="object-cover"
+            alt="대표 사진"
+            width={56}
+            height={32}
+            className="h-8 w-14 shrink-0 rounded-sm object-cover"
           />
-        ) : (
-          '썸네일 없음'
         )}
+        <span className={thumbnailUrl ? 'truncate' : 'truncate pl-2'}>
+          {summary}
+        </span>
+        <Link
+          href={`/admin/posts/${postId}/edit`}
+          aria-label="한국어판에서 바꾸기"
+          className="text-muted-foreground hover:text-foreground ml-auto inline-flex h-10 shrink-0 items-center underline underline-offset-4"
+        >
+          <span className="hidden sm:inline">한국어판에서&nbsp;</span>바꾸기
+        </Link>
       </div>
-      <div className="min-w-0 flex-1 text-sm">
-        <p className="font-medium">한국어판과 함께 쓰는 항목</p>
-        <p className="text-muted-foreground mt-0.5">
-          {`카테고리 ${categoryName ?? '없음'} · 시리즈 ${seriesName ?? '없음'} · 썸네일`}
-        </p>
-      </div>
-      <Link
-        href={`/admin/posts/${postId}/edit`}
-        className="text-muted-foreground hover:text-foreground w-full shrink-0 text-right text-sm underline underline-offset-4 sm:w-auto"
-      >
-        한국어판에서 바꾸기
-      </Link>
     </div>
   );
 }

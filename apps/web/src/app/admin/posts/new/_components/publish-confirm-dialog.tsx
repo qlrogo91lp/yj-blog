@@ -1,4 +1,3 @@
-import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
@@ -8,6 +7,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import type { PostLocale } from '@/lib/post-locale';
+import { EditorButton } from './editor-button';
 
 type Props = {
   open: boolean;
@@ -51,16 +51,16 @@ export function PublishConfirmDialog({
           <DialogDescription>{copy[locale].description}</DialogDescription>
         </DialogHeader>
         <DialogFooter>
-          <Button
+          <EditorButton
             variant="outline"
             onClick={() => handleOpenChange(false)}
             disabled={isPublishing}
           >
             취소
-          </Button>
-          <Button onClick={onConfirm} disabled={isSaving}>
+          </EditorButton>
+          <EditorButton onClick={onConfirm} disabled={isSaving}>
             발행
-          </Button>
+          </EditorButton>
         </DialogFooter>
       </DialogContent>
     </Dialog>

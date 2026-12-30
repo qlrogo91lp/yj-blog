@@ -25,13 +25,13 @@ export function ToolbarButton({
     <Tooltip>
       <TooltipTrigger asChild>
         <Toggle
-          size="sm"
+          size="lg"
           pressed={isActive ?? false}
           onPressedChange={() => onClick?.()}
           aria-label={tooltip}
           className="cursor-pointer data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
         >
-          <Icon size={16} />
+          <Icon className="size-5" />
         </Toggle>
       </TooltipTrigger>
       <TooltipContent side="bottom">

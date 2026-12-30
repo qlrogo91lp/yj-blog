@@ -42,8 +42,8 @@ export function ColorPicker({ editor }: Props) {
       <Tooltip>
         <TooltipTrigger asChild>
           <PopoverTrigger asChild>
-            <Toggle size="sm" aria-label="텍스트 색상">
-              <Palette size={16} />
+            <Toggle size="lg" aria-label="텍스트 색상">
+              <Palette className="size-5" />
             </Toggle>
           </PopoverTrigger>
         </TooltipTrigger>

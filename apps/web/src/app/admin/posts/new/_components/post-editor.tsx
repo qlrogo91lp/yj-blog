@@ -18,8 +18,8 @@ type Props = {
   localeBar?: ReactNode;
   /** 태그 위: 카테고리와 시리즈 */
   classification: ReactNode;
-  /** 태그 아래. 영어판은 한국어판의 썸네일을 쓰므로 없다 */
-  thumbnail?: ReactNode;
+  /** 언어판이 둘이면 어느 언어의 태그인지 알린다 */
+  tagPlaceholder?: string;
   /** SEO 설정 아래 */
   manage?: ReactNode;
   allTags: TagSummary[];
@@ -33,7 +33,7 @@ export function PostEditor({
   init,
   localeBar,
   classification,
-  thumbnail,
+  tagPlaceholder,
   manage,
   allTags,
 }: Props) {
@@ -45,8 +45,7 @@ export function PostEditor({
         <EditorToolbarAction />
         <div className="flex-1 mx-auto w-full max-w-[calc(var(--article-width)+3rem)] px-6 py-6">
           {classification}
-          <TagSelectorAction allTags={allTags} />
-          {thumbnail}
+          <TagSelectorAction allTags={allTags} placeholder={tagPlaceholder} />
           <TitleInputAction />
           <div className="mt-4 flex-1">
             <WysiwygEditorAction />

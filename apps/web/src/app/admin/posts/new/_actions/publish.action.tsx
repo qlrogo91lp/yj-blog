@@ -3,8 +3,8 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
-import { Button } from '@/components/ui/button';
 import { getPostPath } from '@/lib/post-locale';
+import { EditorButton } from '../_components/editor-button';
 import { PublishConfirmDialog } from '../_components/publish-confirm-dialog';
 import { selectHasUnsaved, selectLocale, useNewPostStore } from '../_store';
 import { getStatusChangeMessage } from '../_utils/get-status-change-message';
@@ -54,15 +54,14 @@ export function PublishAction() {
 
   return (
     <>
-      <Button
-        size="sm"
+      <EditorButton
         onClick={
           isPublished ? () => submit('save') : () => setIsConfirmOpen(true)
         }
         disabled={isSaving || !title || !content}
       >
         {isPublished ? '완료' : '발행'}
-      </Button>
+      </EditorButton>
       <PublishConfirmDialog
         open={isConfirmOpen}
         onOpenChange={setIsConfirmOpen}
