@@ -1,18 +1,23 @@
 import { Editor } from '@tiptap/core';
 import { StarterKit } from '@tiptap/starter-kit';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { ImageUploading } from './image-uploading-extension';
 
+let editor: Editor;
+
 function createEditor(content = '<p></p>') {
-  return new Editor({
+  editor = new Editor({
     extensions: [StarterKit, ImageUploading],
     content,
   });
 }
 
+// 남겨 두면 테스트 환경이 닫힌 뒤에 document를 찾다가 실패한다
+afterEach(() => editor.destroy());
+
 describe('ImageUploading extension', () => {
   it('group=block, atom 스펙을 가진다', () => {
-    const editor = createEditor();
+    createEditor();
     const spec = editor.schema.nodes.imageUploading.spec;
     expect(spec.group).toBe('block');
     expect(spec.atom).toBe(true);
@@ -20,7 +25,7 @@ describe('ImageUploading extension', () => {
   });
 
   it('id, previewUrl attribute를 가진다', () => {
-    const editor = createEditor();
+    createEditor();
     const spec = editor.schema.nodes.imageUploading.spec;
     const attrs = spec.attrs ?? {};
     expect(attrs).toHaveProperty('id');
@@ -28,7 +33,7 @@ describe('ImageUploading extension', () => {
   });
 
   it('직렬화된 HTML에 노드가 노출되지 않는다', () => {
-    const editor = createEditor();
+    createEditor();
     editor
       .chain()
       .insertContent({
