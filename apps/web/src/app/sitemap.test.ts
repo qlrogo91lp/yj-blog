@@ -19,4 +19,9 @@ describe('sitemap', () => {
       ])
     );
   });
+
+  it('출시 전인 한잔은 넣지 않는다', async () => {
+    const paths = (await sitemap()).map(({ url }) => new URL(url).pathname);
+    expect(paths).not.toContain('/apps/hanjan');
+  });
 });
