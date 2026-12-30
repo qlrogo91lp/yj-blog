@@ -10,7 +10,10 @@ export const metadata: Metadata = {
   description: 'Privacy Policy for the Hanjan drink log app.',
 };
 
-/** 모든 문장은 한잔 앱 코드로 확인한 것이다. 앱의 저장·전송 방식이 바뀌면 함께 고친다. */
+/**
+ * 모든 문장은 한잔 앱 코드로 확인했다. 앱을 지울 때와 iCloud 자료를 지우는 말만 Apple 문서가 근거다 (PR #150의 표).
+ * 앱의 저장·전송 방식이 바뀌면 함께 고친다.
+ */
 export default function HanjanPrivacyPage() {
   return (
     <ArticleContainer className="py-12">
@@ -133,11 +136,19 @@ export default function HanjanPrivacyPage() {
           Some data remains after you delete a record. Names of people you
           entered stay in your list of suggestions, on your device and in your
           iCloud, and the app does not currently offer a way to remove them from
-          that list. To keep your iPhone and Apple Watch in step, the app also
-          keeps a small amount of working data on your devices, including
-          identifiers of deleted records, the times and locations of up to 5
-          recently ended sessions on each device, up to 20 sessions that ended
-          with no drinks, and up to 100 place names it found automatically.
+          that list. To remove them along with your other Hanjan data on your
+          iPhone and in iCloud, delete the app from your iPhone, which removes
+          its data from the iPhone and also deletes the app from your Apple
+          Watch. Data stored in iCloud is not deleted with the app, so also
+          delete Hanjan&rsquo;s data from iCloud in the Settings app on your
+          iPhone.
+        </p>
+        <p>
+          To keep your iPhone and Apple Watch in step, the app also keeps a
+          small amount of working data on your devices, including identifiers of
+          deleted records, the times and locations of up to 5 recently ended
+          sessions on each device, up to 20 sessions that ended with no drinks,
+          and up to 100 place names it found automatically.
         </p>
 
         <h2>Data we do not collect</h2>
