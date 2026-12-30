@@ -59,7 +59,7 @@ export function PostActionsCellAction({
               <>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem asChild>
-                  <Link href={getPostPath(slug, 'en')}>
+                  <Link href={getPostPath(slug, 'en')} prefetch={false}>
                     <ExternalLink size={16} />
                     영어 글 보기
                   </Link>

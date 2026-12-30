@@ -6,11 +6,17 @@ import { PostRow } from './post-row';
 vi.mock('next/link', () => ({
   default: ({
     children,
+    prefetch,
     ...props
   }: {
     href: string;
+    prefetch?: boolean;
     children: React.ReactNode;
-  }) => <a {...props}>{children}</a>,
+  }) => (
+    <a {...props} data-prefetch={prefetch}>
+      {children}
+    </a>
+  ),
 }));
 
 vi.mock('next/image', () => ({
@@ -83,6 +89,13 @@ describe('PostRow', () => {
     expect(screen.getByText(/조회 1,204/)).toBeInTheDocument();
     expect(screen.getByText(/댓글 3/)).toBeInTheDocument();
     expect(screen.getByText(/#4k모니터/)).toBeInTheDocument();
+  });
+
+  it('발행 글의 화면을 미리 읽지 않는다', () => {
+    render(<PostRow post={publishedPost} />);
+    expect(
+      screen.getByRole('link', { name: publishedPost.title })
+    ).toHaveAttribute('data-prefetch', 'false');
   });
 
   it('발행 글은 썸네일을 렌더한다', () => {

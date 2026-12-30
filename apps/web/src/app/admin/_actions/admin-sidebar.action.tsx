@@ -41,7 +41,11 @@ export function AdminSidebarAction({ pendingReplyCount }: Props) {
           isActive={item.href === activeHref}
           className="h-10 rounded-full px-3 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground"
         >
-          <Link href={item.href}>
+          {/* 블로그 화면은 미리 읽지 않는다. 읽는 중에 글을 내리면 내리기 전 화면이 늦게 저장된다 */}
+          <Link
+            href={item.href}
+            prefetch={item.href.startsWith('/admin') ? undefined : false}
+          >
             <item.icon size={16} />
             <span>{item.label}</span>
           </Link>

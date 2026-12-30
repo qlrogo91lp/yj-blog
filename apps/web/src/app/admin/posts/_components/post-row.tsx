@@ -37,8 +37,10 @@ export function PostRow({ post }: Props) {
 
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
+          {/* 미리 읽는 중에 글을 내리면, 내리기 전에 읽은 화면이 늦게 저장돼 내린 글이 계속 열린다 */}
           <Link
             href={href}
+            prefetch={false}
             className={
               post.title
                 ? 'font-semibold hover:underline'

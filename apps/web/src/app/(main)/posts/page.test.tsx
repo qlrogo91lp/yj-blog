@@ -2,7 +2,7 @@ import { render } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import PostsPage from './page';
 
-const filter = vi.hoisted(() => vi.fn((_props: unknown) => null));
+const filter = vi.hoisted(() => vi.fn<(props: unknown) => null>(() => null));
 
 vi.mock('@/db/queries/categories', () => ({
   getCategories: async () => [
