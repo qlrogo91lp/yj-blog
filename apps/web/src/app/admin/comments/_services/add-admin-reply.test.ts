@@ -13,21 +13,23 @@ vi.mock('next/cache', () => ({
 }));
 
 const insertCommentMock = vi.fn(async (..._args: unknown[]) => ({ id: 1 }));
-const selectCommentEmailMock = vi.fn(
-  async (..._args: unknown[]) => null as { email: string | null } | null
+const selectReplyTargetMock = vi.fn(
+  async (..._args: unknown[]) =>
+    undefined as { email: string | null; locale: string } | undefined
 );
 vi.mock('@/db/queries/comments', () => ({
   insertComment: (...args: unknown[]) => insertCommentMock(...args),
-  selectCommentEmail: (...args: unknown[]) => selectCommentEmailMock(...args),
+  selectReplyTarget: (...args: unknown[]) => selectReplyTargetMock(...args),
 }));
 
-const selectPostByIdMock = vi.fn(async (..._args: unknown[]) => ({
+const selectPublicPostMock = vi.fn(async (..._args: unknown[]) => ({
   id: 1,
   title: '테스트 글',
   slug: 'my-post',
+  locale: 'ko',
 }));
-vi.mock('@/db/queries/posts', () => ({
-  selectPostById: (...args: unknown[]) => selectPostByIdMock(...args),
+vi.mock('@/db/queries/post-translations', () => ({
+  selectPublicPost: (...args: unknown[]) => selectPublicPostMock(...args),
 }));
 
 const getBlogSettingsMock = vi.fn(
@@ -49,9 +51,9 @@ describe('addAdminReply', () => {
   beforeEach(() => {
     authState.userId = 'user_test';
     insertCommentMock.mockClear();
-    selectCommentEmailMock.mockReset();
-    selectCommentEmailMock.mockResolvedValue(null);
-    selectPostByIdMock.mockClear();
+    selectReplyTargetMock.mockReset();
+    selectReplyTargetMock.mockResolvedValue(undefined);
+    selectPublicPostMock.mockClear();
     getBlogSettingsMock.mockClear();
     sendReplyNotificationMock.mockClear();
   });
@@ -102,7 +104,10 @@ describe('addAdminReply', () => {
   });
 
   it('부모 댓글에 이메일이 있으면 답글 알림 이메일을 보낸다', async () => {
-    selectCommentEmailMock.mockResolvedValue({ email: 'parent@example.com' });
+    selectReplyTargetMock.mockResolvedValue({
+      email: 'parent@example.com',
+      locale: 'ko',
+    });
     await addAdminReply(1, 'my-post', 10, { content: '답글입니다' });
     expect(sendReplyNotificationMock).toHaveBeenCalledWith(
       expect.objectContaining({ to: 'parent@example.com' })
@@ -110,7 +115,7 @@ describe('addAdminReply', () => {
   });
 
   it('부모 댓글에 이메일이 없으면 알림을 보내지 않는다', async () => {
-    selectCommentEmailMock.mockResolvedValue({ email: null });
+    selectReplyTargetMock.mockResolvedValue({ email: null, locale: 'ko' });
     await addAdminReply(1, 'my-post', 10, { content: '답글입니다' });
     expect(sendReplyNotificationMock).not.toHaveBeenCalled();
   });

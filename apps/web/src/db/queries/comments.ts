@@ -13,6 +13,7 @@ import { alias } from 'drizzle-orm/pg-core';
 import { db } from '@/db';
 import { CACHE_TAGS } from '@/db/cache-tags';
 import { comments, posts } from '@/db/schema';
+import type { PostLocale } from '@/lib/post-locale';
 import type {
   AdminCommentThread,
   CommentView,
@@ -90,6 +91,7 @@ export async function insertComment(data: {
   passwordHash: string;
   content: string;
   isAuthor?: boolean;
+  locale: PostLocale;
 }): Promise<void> {
   await db.insert(comments).values({
     postId: data.postId,
@@ -99,6 +101,7 @@ export async function insertComment(data: {
     passwordHash: data.passwordHash,
     content: data.content,
     isAuthor: data.isAuthor ?? false,
+    locale: data.locale,
   });
 }
 
@@ -133,15 +136,20 @@ export async function selectCommentPasswordHash(
 }
 
 /**
- * 답글 알림 메일용 조회 (서버 전용). 지운 댓글의 주소는 돌려주지 않는다
+ * 답글이 달린 댓글의 메일 주소와 언어 (서버 전용). 지운 댓글의 주소는 돌려주지 않는다
  */
-export async function selectCommentEmail(
+export async function selectReplyTarget(
   commentId: number
-): Promise<{ email: string | null } | undefined> {
+): Promise<{ email: string | null; locale: PostLocale } | undefined> {
   const result = await db
-    .select({ email: comments.email })
+    .select({
+      email: sql<
+        string | null
+      >`case when ${comments.isDeleted} then null else ${comments.email} end`,
+      locale: comments.locale,
+    })
     .from(comments)
-    .where(and(eq(comments.id, commentId), eq(comments.isDeleted, false)))
+    .where(eq(comments.id, commentId))
     .limit(1);
 
   return result[0];

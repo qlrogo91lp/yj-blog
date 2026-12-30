@@ -1,36 +1,37 @@
 'use client';
 
 import { useState } from 'react';
-import { format } from 'date-fns';
-import { ko } from 'date-fns/locale';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import type { PostLocale } from '@/lib/post-locale';
 import { type CommentWithReplies } from '@/types';
+import { postCopy } from '../_utils/post-copy';
 import { CommentFormAction } from './comment-form.action';
 import { DeleteCommentDialogAction } from './delete-comment-dialog.action';
 
 type Props = {
   comment: CommentWithReplies;
   postSlug: string;
+  locale: PostLocale;
   isReply?: boolean;
 };
 
 export function CommentItemAction({
   comment,
   postSlug,
+  locale,
   isReply = false,
 }: Props) {
+  const copy = postCopy[locale];
   const [isReplying, setIsReplying] = useState(false);
 
-  const formattedDate = format(new Date(comment.createdAt), 'yyyy.M.d HH:mm', {
-    locale: ko,
-  });
+  const formattedDate = copy.formatDateTime(new Date(comment.createdAt));
 
   if (comment.isDeleted) {
     return (
       <div className={isReply ? 'mt-4 ml-4 border-l border-border pl-4' : ''}>
         <p className="text-sm text-muted-foreground italic">
-          삭제된 댓글입니다.
+          {copy.deletedComment}
         </p>
         {comment.replies.length > 0 && (
           <div className="space-y-4">
@@ -39,6 +40,7 @@ export function CommentItemAction({
                 key={reply.id}
                 comment={reply}
                 postSlug={postSlug}
+                locale={locale}
                 isReply
               />
             ))}
@@ -54,7 +56,7 @@ export function CommentItemAction({
         <span className="text-sm font-semibold">{comment.authorName}</span>
         {comment.isAuthor && (
           <Badge variant="secondary" className="text-xs">
-            작성자
+            {copy.author}
           </Badge>
         )}
         <span className="text-xs text-muted-foreground">{formattedDate}</span>
@@ -68,10 +70,14 @@ export function CommentItemAction({
             className="text-xs h-7 px-2"
             onClick={() => setIsReplying(!isReplying)}
           >
-            {isReplying ? '취소' : '답글'}
+            {isReplying ? copy.cancel : copy.reply}
           </Button>
         )}
-        <DeleteCommentDialogAction commentId={comment.id} postSlug={postSlug} />
+        <DeleteCommentDialogAction
+          commentId={comment.id}
+          postSlug={postSlug}
+          locale={locale}
+        />
       </div>
 
       {isReplying && (
@@ -79,6 +85,7 @@ export function CommentItemAction({
           <CommentFormAction
             postId={comment.postId}
             postSlug={postSlug}
+            locale={locale}
             parentId={comment.id}
             onSuccess={() => setIsReplying(false)}
           />
@@ -92,6 +99,7 @@ export function CommentItemAction({
               key={reply.id}
               comment={reply}
               postSlug={postSlug}
+              locale={locale}
               isReply
             />
           ))}

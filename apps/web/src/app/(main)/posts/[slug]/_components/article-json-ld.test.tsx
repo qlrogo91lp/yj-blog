@@ -20,6 +20,7 @@ function renderHtml(post: object) {
       post={{ ...basePost, ...post }}
       blogName="YJlogs"
       baseUrl="https://yjlogs.com"
+      locale="ko"
     />
   );
 }

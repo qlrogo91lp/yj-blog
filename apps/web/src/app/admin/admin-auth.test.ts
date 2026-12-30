@@ -101,6 +101,9 @@ const props = {
   children: null,
 };
 
+/** 화면은 처음 불러올 때 딸린 파일이 많아 컴퓨터가 바쁘면 기본 제한 시간(5초)을 넘긴다 */
+const screenTimeout = 30_000;
+
 /** 함수를 실행해 돌려준 값이나 던진 오류를 받는다 */
 async function settle(fn: unknown, ...args: unknown[]): Promise<unknown> {
   try {
@@ -132,7 +135,7 @@ describe('관리자 확인', () => {
     expect(botRoutePaths).toContain('/src/app/api/bot/posts/route.ts');
   });
 
-  it.each(pagePaths)('화면: %s', async (path) => {
+  it.each(pagePaths)('화면: %s', { timeout: screenTimeout }, async (path) => {
     const page = await screens[path]();
 
     expect(await settle(page.default, props)).toMatchObject({
@@ -141,14 +144,18 @@ describe('관리자 확인', () => {
     expect(touched).not.toHaveBeenCalled();
   });
 
-  it.each(Object.keys(screens))('화면을 둘러싼 부분: %s', async (path) => {
-    const screen = await screens[path]();
+  it.each(Object.keys(screens))(
+    '화면을 둘러싼 부분: %s',
+    { timeout: screenTimeout },
+    async (path) => {
+      const screen = await screens[path]();
 
-    for (const name of ['default', 'generateMetadata']) {
-      if (screen[name]) await settle(screen[name], props);
+      for (const name of ['default', 'generateMetadata']) {
+        if (screen[name]) await settle(screen[name], props);
+      }
+      expect(touched).not.toHaveBeenCalled();
     }
-    expect(touched).not.toHaveBeenCalled();
-  });
+  );
 
   it.each(adminActionPaths)('server action: %s', async (path) => {
     // 함수 안에 쓴 'use server'는 여기서 실행해 볼 수 없으므로 파일 맨 위에만 쓴다

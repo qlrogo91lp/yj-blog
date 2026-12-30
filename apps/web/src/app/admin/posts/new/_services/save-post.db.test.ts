@@ -95,6 +95,31 @@ describe('savePost — 글과 태그를 한 번에 저장한다', () => {
     expect(await readTagIds(postId)).toEqual(tagIds);
   });
 
+  it('slug가 겹칠 때만 slug를 안내한다', async () => {
+    await save({ slug: 'taken' });
+    const postId = await save();
+    const slugError = {
+      success: false,
+      error:
+        '이미 사용 중인 slug입니다. 글 목록에 같은 글이 있으면 그 글을 이어서 쓰고, 없으면 SEO 설정에서 slug를 바꿔 주세요',
+    };
+
+    expect(await savePost({ ...input, slug: 'taken' })).toEqual(slugError);
+    expect(await savePost({ ...input, postId, slug: 'taken' })).toEqual(
+      slugError
+    );
+
+    // 본문에 unique가 있어도 다른 까닭의 실패를 slug 문제로 안내하지 않는다
+    expect(
+      await savePost({
+        ...input,
+        postId,
+        content: '<p>a unique watch</p>',
+        tagIds: [999999],
+      })
+    ).toEqual({ success: false, error: '저장에 실패했습니다' });
+  });
+
   it('저장할 때마다 봇이 읽는 version이 바뀐다', async () => {
     const postId = await save();
     await db.execute(sql`update posts set updated_at = '2999-01-01'`);

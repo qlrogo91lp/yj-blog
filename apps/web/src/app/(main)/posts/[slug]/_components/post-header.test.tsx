@@ -51,7 +51,7 @@ const mockPost: PostWithCategoryAndTags = {
 
 describe('PostHeader', () => {
   it('제목·카테고리·태그·조회수를 렌더한다', () => {
-    render(<PostHeader post={mockPost} />);
+    render(<PostHeader post={mockPost} locale="ko" hasOtherLocale={false} />);
     expect(
       screen.getByRole('heading', { name: /AI가 기획/ })
     ).toBeInTheDocument();
@@ -61,7 +61,7 @@ describe('PostHeader', () => {
   });
 
   it('목록으로 돌아가는 링크를 렌더한다', () => {
-    render(<PostHeader post={mockPost} />);
+    render(<PostHeader post={mockPost} locale="ko" hasOtherLocale={false} />);
     expect(screen.getByRole('link', { name: /목록으로/i })).toHaveAttribute(
       'href',
       '/posts'
@@ -69,12 +69,18 @@ describe('PostHeader', () => {
   });
 
   it('작성자명을 표시하지 않는다', () => {
-    render(<PostHeader post={mockPost} />);
+    render(<PostHeader post={mockPost} locale="ko" hasOtherLocale={false} />);
     expect(screen.queryByText('yjlogs')).not.toBeInTheDocument();
   });
 
   it('publishedAt이 null이면 구분점이 표시되지 않는다', () => {
-    render(<PostHeader post={{ ...mockPost, publishedAt: null }} />);
+    render(
+      <PostHeader
+        post={{ ...mockPost, publishedAt: null }}
+        locale="ko"
+        hasOtherLocale={false}
+      />
+    );
     expect(screen.getByText(/회 조회/)).toBeInTheDocument();
     expect(screen.queryByText('·')).not.toBeInTheDocument();
   });

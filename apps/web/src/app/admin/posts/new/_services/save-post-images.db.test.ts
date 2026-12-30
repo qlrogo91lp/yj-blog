@@ -57,6 +57,8 @@ async function upload(
   formData.append('file', new File(['photo'], 'a.png', { type: 'image/png' }));
   const result = await uploadImage(formData, postId, type);
   if (result.error !== undefined) throw new Error(result.error);
+  // 올린 지 오래된 사진도 저장할 때 지우지 않는지 본다
+  await db.update(postImages).set({ createdAt: new Date('2026-01-01') });
   return { ...result, key: new URL(result.url).pathname.slice(1) };
 }
 

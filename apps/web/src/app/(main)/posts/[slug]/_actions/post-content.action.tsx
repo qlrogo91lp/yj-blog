@@ -8,16 +8,19 @@ import {
   DialogDescription,
   DialogTitle,
 } from '@/components/ui/dialog';
+import type { PostLocale } from '@/lib/post-locale';
 import { GalleryNavHandler } from '../_handlers/gallery-nav.handler';
+import { postCopy } from '../_utils/post-copy';
 
 const minScale = 1;
 const maxScale = 4;
 const scaleStep = 0.5;
 
-type Props = { html: string };
+type Props = { html: string; locale: PostLocale };
 type ZoomedImage = { src: string; alt: string };
 
-export function PostContentAction({ html }: Props) {
+export function PostContentAction({ html, locale }: Props) {
+  const copy = postCopy[locale];
   const [zoomed, setZoomed] = useState<ZoomedImage | null>(null);
   const [scale, setScale] = useState(1);
   const [position, setPosition] = useState({ x: 0, y: 0 });
@@ -112,7 +115,7 @@ export function PostContentAction({ html }: Props) {
         onPointerDown={handleContentPointerDown}
         dangerouslySetInnerHTML={{ __html: html }}
       />
-      <GalleryNavHandler containerRef={contentRef} />
+      <GalleryNavHandler containerRef={contentRef} locale={locale} />
 
       <Dialog
         open={zoomed !== null}
@@ -123,13 +126,15 @@ export function PostContentAction({ html }: Props) {
           }
         }}
       >
+        {/* 대화 상자는 글 영역 밖(body)에 그려지므로 언어를 따로 알린다 */}
         <DialogContent
+          lang={locale}
           showCloseButton={false}
           className="max-w-[95vw] border-0 bg-transparent p-0 shadow-none sm:max-w-[90vw]"
         >
-          <DialogTitle className="sr-only">이미지 확대 보기</DialogTitle>
+          <DialogTitle className="sr-only">{copy.imageViewer}</DialogTitle>
           <DialogDescription className="sr-only">
-            {zoomed?.alt ?? '이미지'}
+            {zoomed?.alt ?? copy.image}
           </DialogDescription>
           {zoomed && (
             <div className="flex flex-col items-center gap-3">
@@ -168,7 +173,7 @@ export function PostContentAction({ html }: Props) {
                   }
                   disabled={scale <= minScale}
                   className="text-white disabled:opacity-30"
-                  aria-label="축소"
+                  aria-label={copy.zoomOut}
                 >
                   <ZoomOut size={20} />
                 </button>
@@ -181,7 +186,7 @@ export function PostContentAction({ html }: Props) {
                   }
                   disabled={scale >= maxScale}
                   className="text-white disabled:opacity-30"
-                  aria-label="확대"
+                  aria-label={copy.zoomIn}
                 >
                   <ZoomIn size={20} />
                 </button>

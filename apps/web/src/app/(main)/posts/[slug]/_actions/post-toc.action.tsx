@@ -2,13 +2,16 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { TocItem } from '@/lib/markdown';
+import type { PostLocale } from '@/lib/post-locale';
 import { cn } from '@/lib/utils';
+import { postCopy } from '../_utils/post-copy';
 
 type Props = {
   toc: TocItem[];
+  locale: PostLocale;
 };
 
-export function PostTocAction({ toc }: Props) {
+export function PostTocAction({ toc, locale }: Props) {
   const [activeId, setActiveId] = useState<string>('');
   const observerRef = useRef<IntersectionObserver | null>(null);
 
@@ -40,7 +43,7 @@ export function PostTocAction({ toc }: Props) {
   return (
     <nav className="sticky top-20 hidden max-h-[calc(100vh-6rem)] overflow-y-auto lg:block">
       <p className="mb-3 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
-        목차
+        {postCopy[locale].contents}
       </p>
       <ul className="space-y-1.5">
         {toc.map(({ id, text, level }) => (

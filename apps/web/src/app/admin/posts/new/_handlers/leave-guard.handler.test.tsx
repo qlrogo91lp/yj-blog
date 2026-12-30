@@ -110,6 +110,24 @@ describe('LeaveGuardHandler', () => {
     expect(dialog()).not.toBeInTheDocument();
   });
 
+  it('창이 닫히는 동안 "나가기"를 한 번 더 눌러도 한 번만 옮긴다', () => {
+    render(
+      <>
+        {link('/admin/comments')}
+        <LeaveGuardHandler />
+      </>
+    );
+    act(() => store().setTitle('쓰던 글'));
+    fireEvent.click(screen.getByRole('link'));
+    const confirm = screen.getByRole('button', { name: '나가기' });
+    act(() => {
+      confirm.click();
+      confirm.click();
+    });
+
+    expect(navigate).toHaveBeenCalledTimes(1);
+  });
+
   it('저장된 상태에서는 묻지 않는다', () => {
     render(
       <>

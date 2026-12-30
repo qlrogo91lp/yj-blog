@@ -9,6 +9,7 @@ const categories = [
   {
     id: 1,
     name: '개발',
+    nameEn: null,
     slug: 'dev',
     description: null,
     createdAt: new Date(),
@@ -16,6 +17,7 @@ const categories = [
   {
     id: 2,
     name: '일상',
+    nameEn: null,
     slug: 'life',
     description: null,
     createdAt: new Date(),

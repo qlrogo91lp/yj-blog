@@ -1,3 +1,5 @@
+import { type PostLocale, getPostPath } from '@/lib/post-locale';
+
 type PostInput = {
   title: string;
   slug: string;
@@ -12,16 +14,18 @@ type Args = {
   post: PostInput;
   blogName: string;
   baseUrl: string;
+  locale: PostLocale;
 };
 
 export function buildArticleJsonLd({
   post,
   blogName,
   baseUrl,
+  locale,
 }: Args): Record<string, unknown> {
-  const url = `${baseUrl}/posts/${post.slug}`;
+  const url = `${baseUrl}${getPostPath(post.slug, locale)}`;
   const image = post.thumbnailUrl ?? `${baseUrl}/og-default.png`;
-  const headline = post.metaTitle ?? post.title;
+  const headline = post.metaTitle || post.title;
   const description = post.excerpt ?? '';
 
   return {
@@ -44,5 +48,6 @@ export function buildArticleJsonLd({
     },
     url,
     mainEntityOfPage: url,
+    inLanguage: locale,
   };
 }

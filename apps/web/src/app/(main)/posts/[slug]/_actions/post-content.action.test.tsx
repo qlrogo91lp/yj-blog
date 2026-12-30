@@ -18,20 +18,23 @@ function GalleryNavHandlerTestWrapper({ mounted }: { mounted: boolean }) {
         ref={containerRef}
         dangerouslySetInnerHTML={{ __html: galleryHtml }}
       />
-      {mounted && <GalleryNavHandler containerRef={containerRef} />}
+      {mounted && <GalleryNavHandler locale="ko" containerRef={containerRef} />}
     </div>
   );
 }
 
 describe('PostContentAction', () => {
   it('전달된 HTML을 렌더한다', () => {
-    render(<PostContentAction html="<p>본문 단락</p>" />);
+    render(<PostContentAction locale="ko" html="<p>본문 단락</p>" />);
     expect(screen.getByText('본문 단락')).toBeInTheDocument();
   });
 
   it('이미지 클릭 시 확대 다이얼로그가 열린다', () => {
     render(
-      <PostContentAction html='<img src="/test.jpg" alt="테스트 이미지" />' />
+      <PostContentAction
+        locale="ko"
+        html='<img src="/test.jpg" alt="테스트 이미지" />'
+      />
     );
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
@@ -47,7 +50,10 @@ describe('PostContentAction', () => {
 
   it('드래그한 뒤 뗀 클릭은 확대하지 않는다', () => {
     render(
-      <PostContentAction html='<img src="/test.jpg" alt="테스트 이미지" />' />
+      <PostContentAction
+        locale="ko"
+        html='<img src="/test.jpg" alt="테스트 이미지" />'
+      />
     );
     const img = screen.getAllByAltText('테스트 이미지')[0];
     fireEvent.pointerDown(img, { clientX: 0, clientY: 0 });
@@ -57,7 +63,10 @@ describe('PostContentAction', () => {
 
   it('제자리 클릭은 확대한다', () => {
     render(
-      <PostContentAction html='<img src="/test.jpg" alt="테스트 이미지" />' />
+      <PostContentAction
+        locale="ko"
+        html='<img src="/test.jpg" alt="테스트 이미지" />'
+      />
     );
     const img = screen.getAllByAltText('테스트 이미지')[0];
     fireEvent.pointerDown(img, { clientX: 10, clientY: 10 });
@@ -67,14 +76,18 @@ describe('PostContentAction', () => {
 
   describe('갤러리 내비게이션', () => {
     it('갤러리를 [data-gallery-wrap]으로 감싼다', () => {
-      const { container } = render(<PostContentAction html={galleryHtml} />);
+      const { container } = render(
+        <PostContentAction locale="ko" html={galleryHtml} />
+      );
       expect(
         container.querySelector('[data-gallery-wrap]')
       ).toBeInTheDocument();
     });
 
     it('이전/다음 사진 버튼을 생성한다', () => {
-      const { container } = render(<PostContentAction html={galleryHtml} />);
+      const { container } = render(
+        <PostContentAction locale="ko" html={galleryHtml} />
+      );
       // 버튼이 초기 상태에서 hidden 처리될 수 있어(스크롤 불필요) 접근성 이름이 아닌
       // aria-label 속성으로 직접 존재 여부를 확인한다.
       expect(

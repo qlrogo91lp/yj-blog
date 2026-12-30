@@ -6,12 +6,18 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { type CommentFormValues, commentFormSchema } from '@/types/comment';
+import type { PostLocale } from '@/lib/post-locale';
+import {
+  type CommentFormValues,
+  createCommentFormSchema,
+} from '@/types/comment';
 import { addComment } from '../_services/add-comment';
+import { postCopy } from '../_utils/post-copy';
 
 type Props = {
   postId: number;
   postSlug: string;
+  locale: PostLocale;
   parentId?: number;
   onSuccess?: () => void;
 };
@@ -19,11 +25,13 @@ type Props = {
 export function CommentFormAction({
   postId,
   postSlug,
+  locale,
   parentId,
   onSuccess,
 }: Props) {
+  const copy = postCopy[locale];
   const form = useForm<CommentFormValues>({
-    resolver: zodResolver(commentFormSchema),
+    resolver: zodResolver(createCommentFormSchema(locale)),
     defaultValues: {
       authorName: '',
       email: '',
@@ -34,7 +42,7 @@ export function CommentFormAction({
   });
 
   const onSubmit = async (data: CommentFormValues) => {
-    const result = await addComment(postId, postSlug, data);
+    const result = await addComment(postId, postSlug, data, locale);
     if (result.success) {
       form.reset();
       onSuccess?.();
@@ -47,10 +55,12 @@ export function CommentFormAction({
     <form onSubmit={form.handleSubmit(onSubmit)} className="grid gap-4">
       <div className="grid grid-cols-2 gap-3">
         <div className="grid gap-1.5">
-          <Label htmlFor={`authorName-${parentId ?? 'root'}`}>이름 *</Label>
+          <Label htmlFor={`authorName-${parentId ?? 'root'}`}>
+            {copy.name}
+          </Label>
           <Input
             id={`authorName-${parentId ?? 'root'}`}
-            placeholder="작성자 이름"
+            placeholder={copy.namePlaceholder}
             {...form.register('authorName')}
           />
           {form.formState.errors.authorName && (
@@ -60,11 +70,13 @@ export function CommentFormAction({
           )}
         </div>
         <div className="grid gap-1.5">
-          <Label htmlFor={`password-${parentId ?? 'root'}`}>비밀번호 *</Label>
+          <Label htmlFor={`password-${parentId ?? 'root'}`}>
+            {copy.password}
+          </Label>
           <Input
             id={`password-${parentId ?? 'root'}`}
             type="password"
-            placeholder="수정·삭제 시 사용"
+            placeholder={copy.passwordPlaceholder}
             {...form.register('password')}
           />
           {form.formState.errors.password && (
@@ -75,13 +87,11 @@ export function CommentFormAction({
         </div>
       </div>
       <div className="grid gap-1.5">
-        <Label htmlFor={`email-${parentId ?? 'root'}`}>
-          이메일 (선택 — 답글 알림 수신)
-        </Label>
+        <Label htmlFor={`email-${parentId ?? 'root'}`}>{copy.email}</Label>
         <Input
           id={`email-${parentId ?? 'root'}`}
           type="email"
-          placeholder="답글이 달리면 알려드립니다"
+          placeholder={copy.emailPlaceholder}
           {...form.register('email')}
         />
         {form.formState.errors.email && (
@@ -91,10 +101,10 @@ export function CommentFormAction({
         )}
       </div>
       <div className="grid gap-1.5">
-        <Label htmlFor={`content-${parentId ?? 'root'}`}>내용 *</Label>
+        <Label htmlFor={`content-${parentId ?? 'root'}`}>{copy.comment}</Label>
         <Textarea
           id={`content-${parentId ?? 'root'}`}
-          placeholder="댓글을 입력해주세요"
+          placeholder={copy.commentPlaceholder}
           rows={4}
           {...form.register('content')}
         />
@@ -111,7 +121,7 @@ export function CommentFormAction({
       )}
       <div className="flex justify-end">
         <Button type="submit" disabled={form.formState.isSubmitting}>
-          {form.formState.isSubmitting ? '등록 중...' : '댓글 등록'}
+          {form.formState.isSubmitting ? copy.submitting : copy.submit}
         </Button>
       </div>
     </form>

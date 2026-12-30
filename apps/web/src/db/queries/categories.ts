@@ -7,13 +7,25 @@ import type { Category, CategoryWithCount } from '@/types';
 import type { CategoryFormValues } from '@/types/category';
 
 /**
+ * 글 조회에 함께 담는 카테고리 열. 영어 이름이 한국어 화면과 공개 API에 나오지 않고,
+ * 이미 캐시된 글 조회 결과와 모양이 같도록 name_en을 뺀다.
+ */
+export const postCategoryColumns = {
+  id: categories.id,
+  name: categories.name,
+  slug: categories.slug,
+  description: categories.description,
+  createdAt: categories.createdAt,
+};
+
+/**
  * 전체 카테고리 목록 (이름 알파벳 순)
  */
 export const getCategories = unstable_cache(
   async (): Promise<Category[]> => {
     return db.select().from(categories).orderBy(categories.name);
   },
-  ['categories-list'],
+  ['categories-list-v2'], // v2: nameEn 추가. 옛 캐시와 섞이지 않게 한다
   { tags: [CACHE_TAGS.categories] }
 );
 
@@ -34,7 +46,7 @@ export const getCategoriesWithPostCount = unstable_cache(
 
     return rows.map(({ category, postCount }) => ({ ...category, postCount }));
   },
-  ['categories-with-count'],
+  ['categories-with-count-v2'],
   { tags: [CACHE_TAGS.categories, CACHE_TAGS.posts] }
 );
 
@@ -73,7 +85,7 @@ export async function selectCategoryBySlug(
 ): Promise<Category | null> {
   return unstable_cache(
     () => selectCategoryBySlugUncached(slug),
-    ['category-by-slug', slug],
+    ['category-by-slug-v2', slug],
     { tags: [CACHE_TAGS.categories] }
   )();
 }

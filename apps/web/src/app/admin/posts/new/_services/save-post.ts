@@ -9,6 +9,7 @@ import {
 } from '@/db/queries/post-with-tags';
 import { posts } from '@/db/schema';
 import { isAdmin } from '@/lib/admin-auth';
+import { findConstraint } from '@/lib/db-error';
 import { revalidatePostCaches } from '@/lib/revalidate-posts';
 import { postFormSchema } from '@/types/post';
 
@@ -124,8 +125,13 @@ export async function savePost(input: SavePostInput): Promise<SavePostResult> {
       return { success: true, postId: newPost.id, status, publishedAt };
     }
   } catch (error) {
-    if (error instanceof Error && error.message.includes('unique')) {
-      return { success: false, error: '이미 사용 중인 slug입니다' };
+    if (findConstraint(error) === 'posts_slug_unique') {
+      // 저장은 됐는데 답이 끊긴 뒤 다시 저장해도 여기로 온다
+      return {
+        success: false,
+        error:
+          '이미 사용 중인 slug입니다. 글 목록에 같은 글이 있으면 그 글을 이어서 쓰고, 없으면 SEO 설정에서 slug를 바꿔 주세요',
+      };
     }
     return { success: false, error: '저장에 실패했습니다' };
   }

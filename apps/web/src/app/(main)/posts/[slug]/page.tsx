@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { ArticleContainer } from '@/components/layout/article-container';
 import { selectCommentsByPostId } from '@/db/queries/comments';
+import { selectIsEnglishPublished } from '@/db/queries/post-translations';
 import { selectPostBySlug, selectPosts } from '@/db/queries/posts';
 import { selectSeriesPosts } from '@/db/queries/series';
 import { getBlogSettings } from '@/db/queries/settings';
@@ -14,6 +15,7 @@ import { ArticleJsonLd } from './_components/article-json-ld';
 import { CommentSection } from './_components/comment-section';
 import { PostHeader } from './_components/post-header';
 import { SeriesPrevNext } from './_components/series-prev-next';
+import { buildPostMetadata } from './_utils/build-post-metadata';
 
 type Props = {
   params: Promise<{ slug: string }>;
@@ -34,36 +36,17 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const post = await selectPostBySlug(slug);
   if (!post || post.status !== 'published') return {};
 
-  const title = post.metaTitle ?? post.title;
-  const description = post.excerpt ?? undefined;
-  const ogImage = post.thumbnailUrl ?? '/og-default.png';
-  const url = `/posts/${slug}`;
+  const [hasOtherLocale, settings] = await Promise.all([
+    selectIsEnglishPublished(post.id),
+    getBlogSettings().catch(() => null),
+  ]);
 
-  return {
-    title,
-    description,
-    alternates: { canonical: url },
-    openGraph: {
-      type: 'article',
-      title,
-      description,
-      url,
-      images: [ogImage],
-      publishedTime: post.publishedAt
-        ? new Date(post.publishedAt).toISOString()
-        : undefined,
-      modifiedTime: post.updatedAt
-        ? new Date(post.updatedAt).toISOString()
-        : undefined,
-      tags: post.tags.map((t) => t.name),
-    },
-    twitter: {
-      card: 'summary_large_image',
-      title,
-      description,
-      images: [ogImage],
-    },
-  };
+  return buildPostMetadata({
+    post,
+    locale: 'ko',
+    hasOtherLocale,
+    siteName: settings?.blogName ?? SITE_NAME,
+  });
 }
 
 export default async function PostPage({ params }: Props) {
@@ -75,13 +58,15 @@ export default async function PostPage({ params }: Props) {
 
   if (!post || post.status !== 'published') notFound();
 
-  const [{ html: contentHtml, toc }, comments, seriesNav] = await Promise.all([
-    post.contentFormat === 'html'
-      ? htmlToHtmlWithToc(post.content)
-      : markdownToHtmlWithToc(post.content),
-    selectCommentsByPostId(post.id),
-    post.seriesId ? selectSeriesPosts(post.seriesId) : Promise.resolve(null),
-  ]);
+  const [{ html: contentHtml, toc }, comments, seriesNav, hasOtherLocale] =
+    await Promise.all([
+      post.contentFormat === 'html'
+        ? htmlToHtmlWithToc(post.content)
+        : markdownToHtmlWithToc(post.content),
+      selectCommentsByPostId(post.id),
+      post.seriesId ? selectSeriesPosts(post.seriesId) : Promise.resolve(null),
+      selectIsEnglishPublished(post.id),
+    ]);
 
   const seriesIndex = seriesNav
     ? seriesNav.posts.findIndex((p) => p.id === post.id)
@@ -94,10 +79,11 @@ export default async function PostPage({ params }: Props) {
         post={post}
         blogName={settings?.blogName ?? SITE_NAME}
         baseUrl={process.env.NEXT_PUBLIC_SITE_URL ?? 'https://yjlogs.com'}
+        locale="ko"
       />
       <ArticleContainer className="relative py-8">
         <article>
-          <PostHeader post={post} />
+          <PostHeader post={post} locale="ko" hasOtherLocale={hasOtherLocale} />
           {hasSeries && (
             <SeriesBoxAction
               name={seriesNav.name}
@@ -106,7 +92,7 @@ export default async function PostPage({ params }: Props) {
               currentPostId={post.id}
             />
           )}
-          <PostContentAction html={contentHtml} />
+          <PostContentAction html={contentHtml} locale="ko" />
           {hasSeries && (
             <SeriesPrevNext
               prev={seriesNav.posts[seriesIndex - 1] ?? null}
@@ -117,7 +103,7 @@ export default async function PostPage({ params }: Props) {
 
         {toc.length > 0 && (
           <div className="absolute left-[calc(100%+((var(--content-width)-var(--article-width))/2)+2rem)] top-0 hidden h-full w-55 min-[1500px]:block">
-            <PostTocAction toc={toc} />
+            <PostTocAction toc={toc} locale="ko" />
           </div>
         )}
       </ArticleContainer>
@@ -126,6 +112,7 @@ export default async function PostPage({ params }: Props) {
         comments={comments}
         postId={post.id}
         postSlug={post.slug}
+        locale="ko"
       />
     </>
   );
