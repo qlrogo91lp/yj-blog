@@ -7,6 +7,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import type { PostLocale } from '@/lib/post-locale';
 
 type Props = {
   open: boolean;
@@ -14,7 +15,20 @@ type Props = {
   onConfirm: () => void;
   isPublishing: boolean;
   isSaving: boolean;
+  locale?: PostLocale;
 };
+
+const copy = {
+  ko: {
+    title: '지금 발행할까요?',
+    description: '발행하면 블로그에 바로 공개됩니다.',
+  },
+  en: {
+    title: '영어판을 발행할까요?',
+    description:
+      '발행하면 영어 글이 블로그에 바로 공개됩니다. 한국어판은 그대로입니다.',
+  },
+} satisfies Record<PostLocale, object>;
 
 export function PublishConfirmDialog({
   open,
@@ -22,6 +36,7 @@ export function PublishConfirmDialog({
   onConfirm,
   isPublishing,
   isSaving,
+  locale = 'ko',
 }: Props) {
   // 발행 요청이 나간 뒤에는 되돌릴 수 없으므로 결과가 올 때까지 창을 닫지 않는다
   const handleOpenChange = (next: boolean) => {
@@ -32,10 +47,8 @@ export function PublishConfirmDialog({
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent showCloseButton={!isPublishing}>
         <DialogHeader>
-          <DialogTitle>지금 발행할까요?</DialogTitle>
-          <DialogDescription>
-            발행하면 블로그에 바로 공개됩니다.
-          </DialogDescription>
+          <DialogTitle>{copy[locale].title}</DialogTitle>
+          <DialogDescription>{copy[locale].description}</DialogDescription>
         </DialogHeader>
         <DialogFooter>
           <Button

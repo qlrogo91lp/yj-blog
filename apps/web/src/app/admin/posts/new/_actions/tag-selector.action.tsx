@@ -13,12 +13,17 @@ type Props = {
   allTags: TagSummary[];
 };
 
-export function TagSelectorAction({ allTags: initialTags }: Props) {
+export function TagSelectorAction({ allTags: savedTags }: Props) {
   const tagIds = useNewPostStore((s) => s.tagIds);
   const setTagIds = useNewPostStore((s) => s.setTagIds);
   const runEdit = useNewPostStore((s) => s.runEdit);
 
-  const [allTags, setAllTags] = useState<TagSummary[]>(initialTags);
+  /** 여기서 만든 태그. 서버의 목록이 새로 내려오면 그쪽에도 들어 있다 */
+  const [createdTags, setCreatedTags] = useState<TagSummary[]>([]);
+  const allTags = [
+    ...savedTags,
+    ...createdTags.filter((tag) => !savedTags.some((t) => t.id === tag.id)),
+  ];
   const [input, setInput] = useState('');
   const [isOpen, setIsOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -55,7 +60,7 @@ export function TagSelectorAction({ allTags: initialTags }: Props) {
       }
 
       const { tag } = result;
-      setAllTags((prev) =>
+      setCreatedTags((prev) =>
         prev.some((t) => t.id === tag.id) ? prev : [...prev, tag]
       );
       // 답을 기다리는 사이 바뀐 태그와 입력 중인 다음 태그를 지우지 않는다

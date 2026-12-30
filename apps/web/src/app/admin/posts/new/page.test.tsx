@@ -31,6 +31,9 @@ vi.mock('./_actions/title-input.action', () => ({
 vi.mock('./_actions/wysiwyg-editor.action', () => ({
   WysiwygEditorAction: () => null,
 }));
+vi.mock('./_actions/save-conflict.action', () => ({
+  SaveConflictAction: () => null,
+}));
 vi.mock('./_components/bottom-bar', () => ({ BottomBar: () => null }));
 vi.mock('./_providers/auto-save.provider', () => ({
   AutoSaveProvider: () => null,
