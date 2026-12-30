@@ -12,13 +12,14 @@ import {
 import { alias } from 'drizzle-orm/pg-core';
 import { db } from '@/db';
 import { CACHE_TAGS } from '@/db/cache-tags';
-import { comments, posts } from '@/db/schema';
+import { comments, postTranslations, posts } from '@/db/schema';
 import type { PostLocale } from '@/lib/post-locale';
 import type {
   AdminCommentThread,
   CommentView,
   CommentWithReplies,
 } from '@/types';
+import { isEnglishOfPost } from './post-translations';
 
 // 화면에 넘기는 칸. 여기에 더한 칸은 브라우저까지 나간다.
 // 지운 댓글은 표시에 필요한 값만 넘기고 나머지는 비운다
@@ -167,7 +168,7 @@ export async function softDeleteComment(commentId: number): Promise<void> {
 
 /**
  * 관리자용 댓글 스레드 조회 — 최상위 댓글을 페이지네이션 기준으로 삼고,
- * 그 안에 속한 답글을 전부 함께 반환한다 (post title/slug 포함)
+ * 그 안에 속한 답글을 전부 함께 반환한다 (post title/slug와 링크할 언어판 포함)
  */
 export const getAllCommentsForAdmin = unstable_cache(
   async (
@@ -182,9 +183,13 @@ export const getAllCommentsForAdmin = unstable_cache(
           comment: adminCommentViewColumns,
           postTitle: posts.title,
           postSlug: posts.slug,
+          postLocale: sql<PostLocale>`case
+            when ${posts.status} <> 'published' and ${postTranslations.status} = 'published'
+            then 'en' else 'ko' end`,
         })
         .from(comments)
         .innerJoin(posts, eq(comments.postId, posts.id))
+        .leftJoin(postTranslations, isEnglishOfPost)
         .where(isNull(comments.parentId))
         .orderBy(desc(comments.createdAt))
         .limit(limit)
@@ -216,17 +221,16 @@ export const getAllCommentsForAdmin = unstable_cache(
     }
 
     return {
-      comments: topLevelRows.map(({ comment, postTitle, postSlug }) => ({
+      comments: topLevelRows.map(({ comment, ...post }) => ({
         ...comment,
-        postTitle,
-        postSlug,
+        ...post,
         replies: repliesByParent.get(comment.id) ?? [],
       })),
       total: totalResult[0].total,
     };
   },
-  ['admin-comments-list-v3'],
-  { tags: [CACHE_TAGS.comments] }
+  ['admin-comments-list-v4'], // v4: postLocale 추가. 글의 공개 상태를 따르므로 글이 바뀌어도 갱신한다
+  { tags: [CACHE_TAGS.comments, CACHE_TAGS.posts] }
 );
 
 const replyComments = alias(comments, 'reply_comments');

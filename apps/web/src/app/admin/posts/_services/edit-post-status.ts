@@ -2,7 +2,10 @@
 
 import { updatePostStatus } from '@/db/queries/posts';
 import { isAdmin } from '@/lib/admin-auth';
-import { revalidatePostCaches } from '@/lib/revalidate-posts';
+import {
+  revalidateHiddenPost,
+  revalidatePostCaches,
+} from '@/lib/revalidate-posts';
 
 type Result = { success: true } | { success: false; error: string };
 
@@ -25,7 +28,8 @@ export async function editPostStatus(
       return { success: false, error: '글을 찾을 수 없습니다' };
     }
 
-    revalidatePostCaches();
+    if (status === 'draft') revalidateHiddenPost();
+    else revalidatePostCaches();
     return { success: true };
   } catch {
     return { success: false, error: '상태 변경에 실패했습니다' };

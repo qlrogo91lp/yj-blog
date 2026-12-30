@@ -6,6 +6,7 @@ import { requireAdmin } from '@/lib/admin-auth';
 import { AdminPageHeader } from '../_components/admin-page-header';
 import { PostStatusFilterAction } from './_actions/post-status-filter.action';
 import { PostRow } from './_components/post-row';
+import { describePostCounts, filterPosts } from './_utils/filter-posts';
 
 type Props = {
   searchParams: Promise<{ status?: string }>;
@@ -18,22 +19,15 @@ export default async function AdminPostsPage({ searchParams }: Props) {
   const current = status === 'published' || status === 'draft' ? status : 'all';
 
   const allPosts = await getAllPostsForAdmin();
-  const posts =
-    current === 'all'
-      ? allPosts
-      : allPosts.filter((post) => post.status === current);
-
-  const publishedCount = allPosts.filter(
-    (post) => post.status === 'published'
-  ).length;
+  const posts = filterPosts(allPosts, current);
 
   return (
     <div>
       <AdminPageHeader
         title="글 관리"
-        description={`전체 ${allPosts.length}개 · 발행 ${publishedCount}개 · 임시저장 ${allPosts.length - publishedCount}개`}
+        description={describePostCounts(allPosts)}
         action={
-          <div className="flex items-center gap-3">
+          <div className="flex shrink-0 items-center gap-3">
             <PostStatusFilterAction current={current} />
             <Button className="rounded-full" asChild>
               <Link href="/admin/posts/new">

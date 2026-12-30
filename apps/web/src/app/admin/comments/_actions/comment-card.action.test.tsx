@@ -30,6 +30,7 @@ function makeThread(
     createdAt: new Date('2026-08-20T00:00:00Z'),
     postTitle: '테스트 글',
     postSlug: 'test-post',
+    postLocale: 'ko',
     replies: [],
     ...overrides,
   };
@@ -49,6 +50,17 @@ function makeReply(overrides: Partial<CommentView> = {}): CommentView {
 }
 
 describe('CommentCardAction', () => {
+  it.each([
+    ['ko', '/posts/test-post'],
+    ['en', '/en/posts/test-post'],
+  ] as const)('글 링크는 공개된 언어판(%s)을 가리킨다', (postLocale, href) => {
+    render(<CommentCardAction thread={makeThread({ postLocale })} />);
+    expect(screen.getByRole('link', { name: '테스트 글' })).toHaveAttribute(
+      'href',
+      href
+    );
+  });
+
   it('답변이 없으면 답변 대기 뱃지를 보여준다', () => {
     render(<CommentCardAction thread={makeThread()} />);
     expect(screen.getByText('답변 대기')).toBeInTheDocument();

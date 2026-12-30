@@ -5,6 +5,7 @@ import { formatDistanceToNow } from 'date-fns';
 import { ko } from 'date-fns/locale';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { getPostPath } from '@/lib/post-locale';
 import type { AdminCommentThread } from '@/types';
 import { CommentAvatar } from '../_components/comment-avatar';
 import { CommentReplyRow } from '../_components/comment-reply-row';
@@ -36,7 +37,7 @@ export function CommentCardAction({ thread }: Props) {
           </div>
           <p className="text-muted-foreground mt-0.5 text-xs">
             <a
-              href={`/posts/${thread.postSlug}`}
+              href={getPostPath(thread.postSlug, thread.postLocale)}
               target="_blank"
               rel="noopener noreferrer"
               className="hover:underline"

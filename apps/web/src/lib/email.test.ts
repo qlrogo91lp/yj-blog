@@ -113,13 +113,13 @@ describe('메일의 문구', () => {
     );
   });
 
-  it('제목은 글자를 바꾸지 않고 한 줄로 만든다', async () => {
+  it('제목은 글자를 바꾸지 않고, 줄바꿈이 여러 번 있어도 한 줄로 만든다', async () => {
     const { subject } = await sendAndParse({
-      postTitle: 'A & <B> "C"\r\n둘째 줄',
+      postTitle: 'A & <B> "C"\r\n둘째 줄\n\n셋째 줄\r넷째 줄',
     });
 
     expect(subject).toBe(
-      '[블로그] "A & <B> "C" 둘째 줄" 글에 답글이 달렸습니다'
+      '[블로그] "A & <B> "C" 둘째 줄 셋째 줄 넷째 줄" 글에 답글이 달렸습니다'
     );
   });
 });

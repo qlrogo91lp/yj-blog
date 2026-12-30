@@ -97,10 +97,10 @@ export function getActiveNavHref(pathname: string): string | undefined {
   return findLongestMatch(pathname)?.item.href;
 }
 
-/** 글쓰기 에디터(새 글/수정) 경로 — 사이드바·헤더·본문 폭이 이 경로에서 다르게 동작한다 */
+/** 글쓰기 에디터(새 글/수정/영어판) 경로 — 사이드바·헤더·본문 폭이 이 경로에서 다르게 동작한다 */
 export function isEditorPath(pathname: string): boolean {
   return (
     pathname === '/admin/posts/new' ||
-    (pathname.startsWith('/admin/posts/') && pathname.endsWith('/edit'))
+    /^\/admin\/posts\/.+\/edit(\/en)?$/.test(pathname)
   );
 }

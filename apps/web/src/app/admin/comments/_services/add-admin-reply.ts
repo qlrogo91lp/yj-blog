@@ -11,7 +11,13 @@ import { sendReplyNotification } from '@/lib/email';
 import { revalidatePostComments } from '@/lib/revalidate-posts';
 import { adminReplyFormSchema } from '@/types/comment';
 
-type Result = { success: true } | { success: false; error: string };
+type Result =
+  | {
+      success: true;
+      /** 댓글 쓴 사람이 메일 주소를 남겼지만 공개된 언어판이 없어 보내지 않았는지 */
+      isMailSkipped: boolean;
+    }
+  | { success: false; error: string };
 
 export async function addAdminReply(
   postId: number,
@@ -65,7 +71,7 @@ export async function addAdminReply(
     // 관리자 답글에는 Discord 알림(sendCommentNotification)을 태우지 않는다 — 본인 답글까지 울리면 소음이다
     revalidatePostComments(postSlug);
     revalidatePath('/admin/comments');
-    return { success: true };
+    return { success: true, isMailSkipped: !!parent?.email && !post };
   } catch {
     return { success: false, error: '답글 작성에 실패했습니다' };
   }

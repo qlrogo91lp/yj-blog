@@ -31,6 +31,11 @@ vi.mock('@/db/queries/posts', () => ({
   selectPostById: (...args: unknown[]) => selectPostById(...args),
 }));
 
+const selectEnglishVersion = vi.fn();
+vi.mock('@/db/queries/post-translations', () => ({
+  selectEnglishVersion: (...args: unknown[]) => selectEnglishVersion(...args),
+}));
+
 const markdownToHtml = vi.fn(
   async (markdown: string) => `<p>변환됨: ${markdown}</p>`
 );
@@ -78,6 +83,9 @@ vi.mock('../../new/_actions/wysiwyg-editor.action', () => ({
 vi.mock('../../new/_providers/editor.provider', () => ({
   EditorProvider: ({ children }: { children: React.ReactNode }) => children,
 }));
+vi.mock('../../new/_actions/save-conflict.action', () => ({
+  SaveConflictAction: () => null,
+}));
 vi.mock('../../new/_handlers/leave-guard.handler', () => ({
   LeaveGuardHandler: () => <div data-testid="leave-guard" />,
 }));
@@ -111,6 +119,7 @@ describe('EditPostPage — contentFormat에 따른 마크다운→HTML 변환 �
     postInitHandlerSpy.mockClear();
     markdownToHtml.mockClear();
     selectPostById.mockReset();
+    selectEnglishVersion.mockReset().mockResolvedValue(null);
   });
 
   it('contentFormat이 markdown이면 markdownToHtml로 변환한 결과를 PostInitHandler에 전달한다', async () => {
@@ -136,6 +145,20 @@ describe('EditPostPage — contentFormat에 따른 마크다운→HTML 변환 �
 
     expect(screen.getByTestId('leave-guard')).toBeInTheDocument();
   });
+
+  it.each([
+    [null, 'link', '영어판 만들기', '/admin/posts/1/edit/en'],
+    [{ status: 'draft' }, 'link', '영어판 열기', '/admin/posts/1/edit/en'],
+  ])(
+    '영어판이 %o이면 영어판으로 가는 길을 보여 준다',
+    async (english, role, name, href) => {
+      selectPostById.mockResolvedValue(buildPost({}));
+      selectEnglishVersion.mockResolvedValue({ slug: 'post-slug', english });
+      render(await EditPostPage({ params: Promise.resolve({ id: '1' }) }));
+
+      expect(screen.getByRole(role, { name })).toHaveAttribute('href', href);
+    }
+  );
 
   it('contentFormat이 html이면 markdownToHtml을 호출하지 않고 content를 그대로 전달한다', async () => {
     const post = buildPost({

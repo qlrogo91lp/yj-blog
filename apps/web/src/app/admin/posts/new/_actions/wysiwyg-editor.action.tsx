@@ -147,8 +147,7 @@ export function WysiwygEditorAction() {
     [uploadAndInsert, uploadPhoto]
   );
 
-  // 사진이 본문에 들어갈 때까지 하나의 작업으로 묶는다 — 그 사이에 저장하면 자리 표시만 저장되고,
-  // 올린 사진은 안 쓰는 사진으로 지워진다
+  // 사진이 본문에 들어갈 때까지 하나의 작업으로 묶는다 — 그 사이에 저장하면 자리 표시만 저장된다
   const startUpload = useCallback(
     (editorInstance: Editor, files: File[]) => {
       void runEdit((isCurrent) =>
@@ -230,7 +229,7 @@ export function WysiwygEditorAction() {
   }, [editor, setEditor, setUploadFiles, startUpload]);
 
   // 글을 열 때마다 본문을 채우고 되돌리기 기록을 비운다. 기록이 남으면 끝까지 되돌렸을 때 채우기 전의 빈
-  // 본문이 저장되어 사진까지 지워지거나, 앞 본문에서 지운 문단이 새 본문에 들어온다.
+  // 본문이 저장되거나, 앞 본문에서 지운 문단이 새 본문에 들어온다.
   // emitUpdate: false — onUpdate를 타지 않게 해서 초기화가 dirty(changeCount)를 올리지 않도록 한다.
   useEffect(() => {
     if (!editor) return;

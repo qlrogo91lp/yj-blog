@@ -73,6 +73,7 @@ describe('댓글 목록은 화면에서 쓰는 값만 담는다', () => {
           ...view(rootId, '댓글'),
           postTitle: '제목',
           postSlug: 'post',
+          postLocale: 'ko',
           replies: [view(replyId, '답글')],
         },
       ],
@@ -92,6 +93,7 @@ describe('댓글 목록은 화면에서 쓰는 값만 담는다', () => {
         ...blank,
         postTitle: '제목',
         postSlug: 'post',
+        postLocale: 'ko',
         replies: [view(replyId, '답글')],
       },
     ]);
