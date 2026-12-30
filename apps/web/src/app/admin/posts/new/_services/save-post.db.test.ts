@@ -100,9 +100,8 @@ describe('savePost — 글과 태그를 한 번에 저장한다', () => {
     const postId = await save();
     const slugError = {
       success: false,
-      error: expect.stringMatching(
-        /^이미 사용 중인 slug입니다\. 이미 저장된 글일 수 있습니다\./
-      ),
+      error:
+        '이미 사용 중인 slug입니다. 글 목록에 같은 글이 있으면 그 글을 이어서 쓰고, 없으면 SEO 설정에서 slug를 바꿔 주세요',
     };
 
     expect(await savePost({ ...input, slug: 'taken' })).toEqual(slugError);
