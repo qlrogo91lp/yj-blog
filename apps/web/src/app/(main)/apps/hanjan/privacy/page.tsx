@@ -77,8 +77,10 @@ export default function HanjanPrivacyPage() {
           current location of the iPhone or Apple Watch you started it on, and
           saves it with that session. It does not follow your location during
           the session. The app may also request your location when it opens or
-          when you change the permission; if you have not just started a
-          session, that location is not saved.
+          when you change the permission. If you allow location access while a
+          session is in progress, the app may save the location at that moment
+          with the session. Otherwise, a location requested at these times is
+          not saved.
         </p>
         <p>
           To find a place name and to show a map in a record, the app uses
@@ -110,8 +112,8 @@ export default function HanjanPrivacyPage() {
         <p>
           During a session, your progress toward your limit can appear on your
           iPhone&rsquo;s Lock Screen and Dynamic Island, and on your watch face
-          if you add the Hanjan complication. The Lock Screen also shows the
-          selected drink type.
+          if you add the Hanjan complication. The Lock Screen and the expanded
+          Dynamic Island also show the selected drink type.
         </p>
 
         <h2>Deleting your data</h2>
@@ -148,7 +150,8 @@ export default function HanjanPrivacyPage() {
           small amount of working data on your devices, including identifiers of
           deleted records, the times and locations of up to 5 recently ended
           sessions on each device, up to 20 sessions that ended with no drinks,
-          and up to 100 place names it found automatically.
+          including their times and locations, and up to 100 place names it
+          found automatically. This data can remain after you delete a record.
         </p>
 
         <h2>Data we do not collect</h2>
