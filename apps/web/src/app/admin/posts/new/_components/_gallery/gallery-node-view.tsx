@@ -54,7 +54,7 @@ export function GalleryNodeView({
               selected={selected}
             />
             {selected && (
-              <div className="absolute bottom-2 left-2 z-10">
+              <div className="absolute bottom-2 left-2 z-10 max-w-[calc(100%-1rem)]">
                 <GallerySlideToolbar
                   index={index}
                   total={images.length}

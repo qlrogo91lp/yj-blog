@@ -32,7 +32,7 @@ export function GallerySlideToolbar({
 }: Props) {
   return (
     <div
-      className="flex items-center gap-0.5 rounded-md border border-border bg-background p-1 shadow-md"
+      className="flex flex-wrap items-center gap-0.5 rounded-md border border-border bg-background p-1 shadow-md"
       role="toolbar"
     >
       <button
