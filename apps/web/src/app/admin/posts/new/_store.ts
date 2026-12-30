@@ -3,7 +3,17 @@ import { getContentKey } from '@/lib/content-key';
 import type { PostLocale } from '@/lib/post-locale';
 import { generateSlug } from '@/lib/slugify';
 import type { EnglishDraft } from '@/types';
+import {
+  type Photo,
+  type PhotoState,
+  emptyPhotoState,
+  revokePhotos,
+  selectFailedPhotoCount,
+  selectFailedPhotoIds,
+  toPhotoBatch,
+} from './_utils/photo-state';
 import { createRequestQueue } from './_utils/request-queue';
+import { sendPhoto } from './_utils/send-photo';
 
 type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
 
@@ -24,6 +34,8 @@ type SubmitResult =
       error: string;
       /** 영어판이 다른 곳에서 바뀌어, 어느 글을 남길지 골라야 하는지 */
       isConflict?: true;
+      /** 발행을 확인한 뒤 올리지 못한 사진이 생겨, 빼고 발행할지 다시 물어야 하는지 */
+      isPhotoMissing?: true;
     };
 
 type UploadPhotoResult = { url: string } | { error: string };
@@ -41,7 +53,7 @@ type EnglishState = {
   isConflictOpen: boolean;
 };
 
-type State = {
+type State = PhotoState & {
   postId: number | null;
   title: string;
   content: string;
@@ -113,6 +125,12 @@ type Action = {
     type: 'thumbnail' | 'content',
     isCurrent: () => boolean
   ) => Promise<UploadPhotoResult | null>;
+  /** 본문에 넣을 사진을 둔다. 다른 글을 열면 비우고 임시 주소를 해제한다 */
+  addPhotos: (photos: Record<string, Photo>) => void;
+  patchPhoto: (id: string, patch: Partial<Photo>) => void;
+  /** 사진을 올릴 차례를 기다리게 한다 */
+  startPhotos: (ids: string[]) => void;
+  setPhotoIds: (ids: string[]) => void;
   /** save는 지금 발행 상태를 유지한 채 저장하고, publish는 공개한다 */
   submitPost: (intent: 'save' | 'publish') => Promise<SubmitResult>;
   /** 어느 글을 남길지 고르는 창을 열고 닫는다. 닫아도 두 글은 그대로다 */
@@ -134,12 +152,15 @@ export const selectIsDirty = (s: {
   savedChangeCount: number;
 }) => s.changeCount !== s.savedChangeCount;
 
-/** 나가면 사라질 것이 있는지. 올리는 중인 사진과 만드는 중인 태그도 센다 */
-export const selectHasUnsaved = (s: {
-  changeCount: number;
-  savedChangeCount: number;
-  pendingEditCount: number;
-}) => selectIsDirty(s) || s.pendingEditCount > 0;
+/** 나가면 사라질 것이 있는지. 올리는 중이거나 올리지 못한 사진과 만드는 중인 태그도 센다 */
+export const selectHasUnsaved = (
+  s: {
+    changeCount: number;
+    savedChangeCount: number;
+    pendingEditCount: number;
+  } & Pick<PhotoState, 'photos' | 'photoIds'>
+) =>
+  selectIsDirty(s) || s.pendingEditCount > 0 || selectFailedPhotoCount(s) > 0;
 
 const enqueueRequest = createRequestQueue();
 
@@ -215,6 +236,7 @@ export const useNewPostStore = create<State & Action>((set, get) => ({
   openCount: 0,
   pendingEditCount: 0,
   english: null,
+  ...emptyPhotoState,
 
   setPostId: (postId) => set({ postId }),
   setTitle: (title) => set((s) => ({ title, changeCount: s.changeCount + 1 })),
@@ -238,8 +260,10 @@ export const useNewPostStore = create<State & Action>((set, get) => ({
   setPublishedAt: (publishedAt) => set({ publishedAt }),
   setSaveStatus: (saveStatus) => set({ saveStatus }),
   setLastSavedAt: (lastSavedAt) => set({ lastSavedAt }),
-  reset: () =>
+  reset: () => {
+    revokePhotos(get().photos);
     set((s) => ({
+      ...emptyPhotoState,
       postId: null,
       title: '',
       content: '',
@@ -261,12 +285,15 @@ export const useNewPostStore = create<State & Action>((set, get) => ({
       openCount: s.openCount + 1,
       pendingEditCount: 0,
       english: null,
-    })),
+    }));
+  },
   initializePost: ({ english, ...data }) => {
+    revokePhotos(get().photos);
     const sending = sendingPosts.get(
       getSendingKey(english ? 'en' : 'ko', data.postId)
     );
     set((s) => ({
+      ...emptyPhotoState,
       ...data,
       ...sending?.content,
       english: english
@@ -301,12 +328,9 @@ export const useNewPostStore = create<State & Action>((set, get) => ({
       await waitForSendingPost(get());
       if (!isCurrent()) return null;
       try {
-        const { uploadImage } = await import('./_services/upload-image');
-        const formData = new FormData();
-        formData.append('file', file);
-        const result = await uploadImage(formData, get().postId, type);
+        const result = await sendPhoto(file, get().postId, type);
         if (!isCurrent()) return null;
-        if (result.error !== undefined) return { error: result.error };
+        if ('error' in result) return { error: result.error };
         // 새 글의 첫 사진이면 서버가 만든 초안에 이어서 저장한다
         if (get().postId === null) set({ postId: result.postId });
         return { url: result.url };
@@ -315,14 +339,29 @@ export const useNewPostStore = create<State & Action>((set, get) => ({
       }
     });
   },
+  addPhotos: (photos) => set((s) => ({ photos: { ...s.photos, ...photos } })),
+  patchPhoto: (id, patch) =>
+    // 다른 글을 연 뒤에 온 답이면 그 사진은 이미 없다
+    set((s) =>
+      s.photos[id]
+        ? { photos: { ...s.photos, [id]: { ...s.photos[id], ...patch } } }
+        : s
+    ),
+  startPhotos: (ids) => {
+    set((s) => ({ photoBatch: toPhotoBatch(s, ids) }));
+    ids.forEach((id) => get().patchPhoto(id, { status: 'waiting' }));
+  },
+  setPhotoIds: (photoIds) => set({ photoIds }),
   submitPost: async (intent) => {
     // 이미 저장이 진행 중이면 새 요청을 받지 않는다 — 자동저장과 수동 저장/발행이
     // 동시에 서버로 나가 발행 글이 임시저장으로 되돌아가는 레이스를 막는 단일 관문.
     if (get().saveStatus === 'saving') {
       return { success: false, error: '이미 저장 중입니다' };
     }
-    const { openCount } = get();
+    const { openCount, saveStatus: previousStatus } = get();
     const isCurrent = () => get().openCount === openCount;
+    /** 빠진다고 이미 알린 사진 */
+    const knownFailedIds = selectFailedPhotoIds(get());
     // 첫 await 전에 잠근다 — 그 뒤에 잠그면 같은 순간의 두 호출이 모두 위 검사를 지난다
     set({ saveStatus: 'saving', saveError: null });
 
@@ -331,6 +370,19 @@ export const useNewPostStore = create<State & Action>((set, get) => ({
       await waitForPendingEdits(openCount);
       // 앞 글의 openCount로 줄을 부르면 새로 연 글의 줄이 끊긴다
       if (!isCurrent()) return notSentResult;
+
+      // 확인한 뒤에 빠진 사진이 생겼으면 그대로 공개하지 않는다
+      const isPhotoMissing = selectFailedPhotoIds(get()).some(
+        (id) => !knownFailedIds.includes(id)
+      );
+      if (intent === 'publish' && isPhotoMissing) {
+        set({ saveStatus: previousStatus });
+        return {
+          success: false,
+          error: '올리지 못한 사진이 있어 발행을 멈췄습니다',
+          isPhotoMissing,
+        };
+      }
 
       return await enqueueRequest(
         openCount,

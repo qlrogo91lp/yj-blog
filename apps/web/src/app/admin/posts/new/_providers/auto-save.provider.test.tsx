@@ -9,7 +9,7 @@ vi.mock('../_services/save-post', () => ({
   savePost: vi.fn(),
 }));
 vi.mock('sonner', () => ({ toast: { warning: vi.fn() } }));
-vi.mock('../_services/upload-image', () => ({ uploadImage: vi.fn() }));
+vi.mock('../_utils/send-photo', () => ({ sendPhoto: vi.fn() }));
 
 const intervalMs = 30000;
 
