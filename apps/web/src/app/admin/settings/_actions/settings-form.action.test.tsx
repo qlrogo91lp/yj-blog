@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { toast } from 'sonner';
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
@@ -226,6 +232,44 @@ describe('SettingsFormAction', () => {
         screen.queryByRole('button', { name: '저장' })
       ).not.toBeInTheDocument();
     });
+  });
+
+  it('저장하는 동안 다른 칸에 쓴 글자가 남고 다음 저장에 들어간다', async () => {
+    let finish!: (result: { success: true }) => void;
+    vi.mocked(editSettings).mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve;
+      })
+    );
+    render(<SettingsFormAction />);
+    const type = (label: string, value: string) =>
+      fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    const calls = vi.mocked(editSettings).mock.calls;
+    const before = calls.length;
+
+    type('블로그 이름 *', '새 이름');
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    await waitFor(() => expect(calls).toHaveLength(before + 1));
+    type('한 줄 소개', '저장 중에 씀');
+    type('블로그 이름 *', '한 번 더 고친 이름');
+    await act(async () => finish({ success: true }));
+
+    expect(screen.getByLabelText('한 줄 소개')).toHaveValue('저장 중에 씀');
+    expect(screen.getByLabelText('블로그 이름 *')).toHaveValue(
+      '한 번 더 고친 이름'
+    );
+    expect(screen.getByText('변경사항 2개')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
+    await waitFor(() =>
+      expect(calls.at(-1)?.[0]).toMatchObject({
+        blogName: '한 번 더 고친 이름',
+        tagline: '저장 중에 씀',
+      })
+    );
+    await waitFor(() =>
+      expect(screen.queryByText(/변경사항/)).not.toBeInTheDocument()
+    );
   });
 
   it('저장 실패 시 toast.error가 호출된다', async () => {

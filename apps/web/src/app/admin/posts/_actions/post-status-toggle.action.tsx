@@ -1,9 +1,10 @@
 'use client';
 
-import { useTransition } from 'react';
+import { useState, useTransition } from 'react';
 import { toast } from 'sonner';
 import { Switch } from '@/components/ui/switch';
 import { editPostStatus } from '../_services/edit-post-status';
+import { PublishConfirmDialog } from '../new/_components/publish-confirm-dialog';
 
 type Props = {
   postId: number;
@@ -12,19 +13,27 @@ type Props = {
 
 export function PostStatusToggleAction({ postId, status }: Props) {
   const [isPending, startTransition] = useTransition();
+  const [isConfirmOpen, setIsConfirmOpen] = useState(false);
   const isPublished = status === 'published';
 
-  const handleChange = (checked: boolean) => {
+  const changeStatus = (next: 'draft' | 'published') => {
     startTransition(async () => {
-      const result = await editPostStatus(
-        postId,
-        checked ? 'published' : 'draft'
-      );
+      const result = await editPostStatus(postId, next).catch(() => ({
+        success: false as const,
+        error:
+          '응답을 받지 못했습니다. 바뀌었을 수 있으니 새로 고침해 확인해 주세요',
+      }));
 
       if (!result.success) {
         toast.error(result.error);
       }
+      setIsConfirmOpen(false);
     });
+  };
+
+  const handleChange = (checked: boolean) => {
+    if (checked) setIsConfirmOpen(true);
+    else changeStatus('draft');
   };
 
   return (
@@ -39,6 +48,13 @@ export function PostStatusToggleAction({ postId, status }: Props) {
       <span className="text-muted-foreground text-xs">
         {isPublished ? '발행 중' : '비공개'}
       </span>
+      <PublishConfirmDialog
+        open={isConfirmOpen}
+        onOpenChange={setIsConfirmOpen}
+        onConfirm={() => changeStatus('published')}
+        isPublishing={isPending}
+        isSaving={isPending}
+      />
     </div>
   );
 }

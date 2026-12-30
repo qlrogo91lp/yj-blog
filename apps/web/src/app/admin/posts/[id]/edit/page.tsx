@@ -14,6 +14,7 @@ import { ThumbnailUploadAction } from '../../new/_actions/thumbnail-upload.actio
 import { TitleInputAction } from '../../new/_actions/title-input.action';
 import { WysiwygEditorAction } from '../../new/_actions/wysiwyg-editor.action';
 import { BottomBar } from '../../new/_components/bottom-bar';
+import { LeaveGuardHandler } from '../../new/_handlers/leave-guard.handler';
 import { AutoSaveProvider } from '../../new/_providers/auto-save.provider';
 import { EditorProvider } from '../../new/_providers/editor.provider';
 import { PostInitHandler } from './_handlers/post-init.handler';
@@ -70,6 +71,7 @@ export default async function EditPostPage({ params }: Props) {
         <BottomBar />
       </div>
       <AutoSaveProvider />
+      <LeaveGuardHandler />
     </EditorProvider>
   );
 }

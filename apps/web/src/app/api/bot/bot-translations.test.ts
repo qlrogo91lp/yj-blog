@@ -379,7 +379,7 @@ describe('윤재가 한국어판을 저장해도', () => {
       categoryId: null,
       seriesId: null,
       tagIds: [],
-      status: 'published',
+      intent: 'save',
     });
 
     expect(result.success).toBe(true);

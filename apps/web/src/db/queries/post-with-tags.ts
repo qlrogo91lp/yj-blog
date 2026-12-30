@@ -40,8 +40,8 @@ export const postVersion = toVersion(posts.updatedAt);
 /** 영어판은 한국어판과 따로 고치므로 확인하는 값도 따로 쓴다. */
 export const translationVersion = toVersion(postTranslations.updatedAt);
 
-/** 같은 밀리초에 두 번 저장돼도 버전이 겹치지 않게 이전 값보다 항상 크게 한다. */
-const nextUpdatedAt = (updatedAt: AnyPgColumn) =>
+/** 글을 고칠 때 넣는 시각. 같은 밀리초에 두 번 저장돼도 버전이 겹치지 않게 이전 값보다 항상 크게 한다. */
+export const nextUpdatedAt = (updatedAt: AnyPgColumn) =>
   sql`greatest(${new Date().toISOString()}::timestamp, ${updatedAt} + interval '1 millisecond')`;
 
 const savedPostColumns = {

@@ -45,7 +45,7 @@ const add = (override: object, locale: PostLocale) =>
   addComment(postId, 'post', { ...input, ...override }, locale);
 
 const expectBothPathsRevalidated = () => {
-  expect(revalidateTag).toHaveBeenCalledWith('comments', 'max');
+  expect(revalidateTag).toHaveBeenCalledWith('comments', { expire: 0 });
   expect(revalidatePath).toHaveBeenCalledWith('/posts/post');
   expect(revalidatePath).toHaveBeenCalledWith('/en/posts/post');
 };

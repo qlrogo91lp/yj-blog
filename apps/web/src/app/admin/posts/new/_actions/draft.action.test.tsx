@@ -8,12 +8,13 @@ import { DraftAction } from './draft.action';
 vi.mock('../_services/save-post', () => ({
   savePost: vi.fn(),
 }));
-vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
+vi.mock('sonner', () => ({ toast: { error: vi.fn(), warning: vi.fn() } }));
 
 describe('DraftAction', () => {
   beforeEach(() => {
     useNewPostStore.getState().reset();
     vi.mocked(savePost).mockReset();
+    vi.mocked(toast.warning).mockReset();
     vi.mocked(savePost).mockResolvedValue({
       success: true,
       postId: 1,
@@ -22,16 +23,16 @@ describe('DraftAction', () => {
     });
   });
 
-  it('draft 글에서는 "임시저장" 라벨이고 draft로 저장한다', async () => {
+  it('draft 글에서는 "임시저장" 라벨이고 발행하지 않고 저장한다', async () => {
     render(<DraftAction />);
     const button = screen.getByRole('button', { name: /임시저장/ });
     await act(async () => {
       fireEvent.click(button);
     });
-    expect(vi.mocked(savePost).mock.calls[0][0].status).toBe('draft');
+    expect(vi.mocked(savePost).mock.calls[0][0].intent).toBe('save');
   });
 
-  it('published 글에서는 "저장" 라벨이고 published를 유지한 채 저장한다', async () => {
+  it('published 글에서는 "저장" 라벨이고 알림 없이 저장한다', async () => {
     vi.mocked(savePost).mockResolvedValue({
       success: true,
       postId: 1,
@@ -47,7 +48,23 @@ describe('DraftAction', () => {
     await act(async () => {
       fireEvent.click(button);
     });
-    expect(vi.mocked(savePost).mock.calls[0][0].status).toBe('published');
+    expect(vi.mocked(savePost).mock.calls[0][0].intent).toBe('save');
+    expect(toast.warning).not.toHaveBeenCalled();
+  });
+
+  it('그 사이 비공개가 된 글을 저장하면 공개하지 않았다고 알리고 라벨을 바꾼다', async () => {
+    useNewPostStore.getState().setStatus('published');
+    render(<DraftAction />);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /^저장$/ }));
+    });
+
+    expect(toast.warning).toHaveBeenCalledWith(
+      '비공개로 바뀐 글이라 저장만 하고 공개하지 않았습니다. 다시 공개하려면 발행을 눌러 주세요'
+    );
+    expect(
+      screen.getByRole('button', { name: /임시저장/ })
+    ).toBeInTheDocument();
   });
 
   it('저장 중에는 비활성화된다', () => {

@@ -22,7 +22,7 @@ export function revalidatePostCaches(): void {
  * 캐시 엔트리가 무효화되지 않는다. 태그 무효화가 반드시 함께 필요하다.
  */
 export function revalidatePostComments(postSlug: string): void {
-  revalidateTag(CACHE_TAGS.comments, 'max');
+  revalidateTag(CACHE_TAGS.comments, { expire: 0 });
   revalidatePath(getPostPath(postSlug, 'ko'));
   revalidatePath(getPostPath(postSlug, 'en'));
 }

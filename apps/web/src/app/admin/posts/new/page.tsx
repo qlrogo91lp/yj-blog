@@ -11,6 +11,7 @@ import { ThumbnailUploadAction } from './_actions/thumbnail-upload.action';
 import { TitleInputAction } from './_actions/title-input.action';
 import { WysiwygEditorAction } from './_actions/wysiwyg-editor.action';
 import { BottomBar } from './_components/bottom-bar';
+import { LeaveGuardHandler } from './_handlers/leave-guard.handler';
 import { NewPostResetHandler } from './_handlers/new-post-reset.handler';
 import { AutoSaveProvider } from './_providers/auto-save.provider';
 import { EditorProvider } from './_providers/editor.provider';
@@ -44,6 +45,7 @@ export default async function NewPostPage() {
       </div>
 
       <AutoSaveProvider />
+      <LeaveGuardHandler />
     </EditorProvider>
   );
 }

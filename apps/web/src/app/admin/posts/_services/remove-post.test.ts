@@ -28,7 +28,7 @@ describe('removePost — 캐시', () => {
   it('글을 지우면 공개 목록 캐시를 바로 만료시킨다', async () => {
     expect(await removePost(1)).toEqual({ success: true });
 
-    for (const tag of ['posts', 'series', 'tags']) {
+    for (const tag of ['posts', 'series', 'tags', 'comments']) {
       expect(revalidateTag).toHaveBeenCalledWith(tag, { expire: 0 });
     }
   });

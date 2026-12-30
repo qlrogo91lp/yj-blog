@@ -6,21 +6,21 @@ import { ImagePlus, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { useShallow } from 'zustand/react/shallow';
 import { Button } from '@/components/ui/button';
-import { uploadImage } from '../_services/upload-image';
 import { useNewPostStore } from '../_store';
 import { compressImage } from '../_utils/compress-image';
 
 const THUMBNAIL_SIZE_LIMIT = 1 * 1024 * 1024; // 1MB
 
 export function ThumbnailUploadAction() {
-  const { postId, thumbnailUrl, setPostId, setThumbnailUrl } = useNewPostStore(
-    useShallow((state) => ({
-      postId: state.postId,
-      thumbnailUrl: state.thumbnailUrl,
-      setPostId: state.setPostId,
-      setThumbnailUrl: state.setThumbnailUrl,
-    }))
-  );
+  const { thumbnailUrl, setThumbnailUrl, runEdit, uploadPhoto } =
+    useNewPostStore(
+      useShallow((state) => ({
+        thumbnailUrl: state.thumbnailUrl,
+        setThumbnailUrl: state.setThumbnailUrl,
+        runEdit: state.runEdit,
+        uploadPhoto: state.uploadPhoto,
+      }))
+    );
   const inputRef = useRef<HTMLInputElement>(null);
   const [isUploading, setIsUploading] = useState(false);
 
@@ -29,29 +29,19 @@ export function ThumbnailUploadAction() {
     if (!original) return;
 
     setIsUploading(true);
-    try {
+    await runEdit(async (isCurrent) => {
       const file = await compressImage(original);
       if (file.size > THUMBNAIL_SIZE_LIMIT) {
         toast.error('썸네일은 1MB 이하만 업로드 가능합니다 (압축 후에도 초과)');
         return;
       }
-      const formData = new FormData();
-      formData.append('file', file);
-      const result = await uploadImage(formData, postId, 'thumbnail');
-      if (result.url) {
-        setThumbnailUrl(result.url);
-        if (result.postId && !postId) {
-          setPostId(result.postId);
-        }
-      } else if (result.error) {
-        toast.error(result.error);
-      }
-    } catch {
-      toast.error('업로드에 실패했습니다');
-    } finally {
-      setIsUploading(false);
-      e.target.value = '';
-    }
+      const result = await uploadPhoto(file, 'thumbnail', isCurrent);
+      if (!result) return;
+      if ('url' in result) setThumbnailUrl(result.url);
+      else toast.error(result.error);
+    });
+    setIsUploading(false);
+    e.target.value = '';
   };
 
   return (

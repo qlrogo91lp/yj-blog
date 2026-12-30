@@ -23,7 +23,9 @@ export async function editSettings(
 
   try {
     await updateBlogSettings({ ...rest, socialLinks });
-    revalidateTag(CACHE_TAGS.settings, 'max');
+    // 'max'는 다음 화면에 옛 값을 한 번 더 준다. 그 값이 폼에 채워진 채 저장되면
+    // 새 설정을 덮어쓰므로 바로 만료시킨다.
+    revalidateTag(CACHE_TAGS.settings, { expire: 0 });
     return { success: true };
   } catch {
     return { success: false, error: '저장에 실패했습니다' };

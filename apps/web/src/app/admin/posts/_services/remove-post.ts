@@ -39,7 +39,7 @@ export async function removePost(postId: number): Promise<Result> {
     }
 
     revalidatePostCaches();
-    revalidateTag(CACHE_TAGS.comments, 'max');
+    revalidateTag(CACHE_TAGS.comments, { expire: 0 });
 
     return { success: true };
   } catch {
