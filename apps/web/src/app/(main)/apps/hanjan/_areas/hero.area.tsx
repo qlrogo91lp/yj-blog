@@ -1,14 +1,17 @@
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
+import { AppDownloadButton } from '../../_components/app-download-button';
 import { PhoneFrame } from '../../_components/phone-frame';
 import { wrapClassName } from '../../_utils/landing-styles';
-import { ContactButton } from '../_components/contact-button';
 import {
   hanjanHero,
   hanjanMeta,
   hanjanScreens,
 } from '../_utils/hanjan-content';
-import { linkClassName } from '../_utils/hanjan-styles';
+import {
+  downloadButtonClassName,
+  linkClassName,
+} from '../_utils/hanjan-styles';
 
 export function HeroArea() {
   const { eyebrow, heading, body, note } = hanjanHero;
@@ -30,18 +33,24 @@ export function HeroArea() {
         <p className="text-[17px] text-pretty break-keep text-hanjan-muted lg:text-xl lg:leading-normal">
           {body}
         </p>
-        <div className="mt-6 flex flex-wrap items-center gap-x-5.5 gap-y-4 lg:mt-8">
-          <ContactButton email={hanjanMeta.supportEmail} />
-          <Link
-            href={hanjanMeta.privacyHref}
-            className={cn('text-sm text-hanjan-muted', linkClassName)}
+        <AppDownloadButton
+          appStoreUrl={hanjanMeta.appStoreUrl}
+          note={note}
+          className="mt-6 flex flex-col items-start gap-3 lg:mt-8"
+          buttonClassName={downloadButtonClassName}
+          noteClassName="text-[13px] break-keep text-hanjan-muted lg:text-sm"
+        />
+        <div className="mt-5 flex flex-wrap gap-x-5.5 gap-y-3 text-sm text-hanjan-muted">
+          <a
+            href={`mailto:${hanjanMeta.supportEmail}`}
+            className={linkClassName}
           >
+            메일로 문의하기
+          </a>
+          <Link href={hanjanMeta.privacyHref} className={linkClassName}>
             개인정보 처리방침
           </Link>
         </div>
-        <p className="mt-5 text-[13px] break-keep text-hanjan-muted lg:text-sm">
-          {note}
-        </p>
       </div>
       <PhoneFrame
         image={hanjanScreens.home}

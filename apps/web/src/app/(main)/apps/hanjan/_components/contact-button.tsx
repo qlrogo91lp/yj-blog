@@ -2,7 +2,7 @@ type Props = {
   email: string;
 };
 
-/** 지원 주소로도 쓰는 페이지라 첫 화면에서 바로 문의할 수 있게 한다. */
+/** 지원 주소로도 쓰는 페이지라 문의 방법이 눈에 띄어야 한다. */
 export function ContactButton({ email }: Props) {
   return (
     <a

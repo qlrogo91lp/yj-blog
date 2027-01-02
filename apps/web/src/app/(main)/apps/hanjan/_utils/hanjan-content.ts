@@ -19,6 +19,8 @@ export const hanjanMeta = {
     '내가 정한 한도까지만, 천천히. 마신 잔과 나의 한도를 iPhone과 Apple Watch에서 확인하고, 지난 기록을 차분히 돌아보는 앱입니다.',
   supportEmail: 'qlrogo91lp@gmail.com',
   privacyHref: '/apps/hanjan/privacy',
+  appStoreUrl: 'https://apps.apple.com/kr/app/id6850462180',
+  iconSrc: '/hanjan/icon.png',
 } as const;
 
 /** 앱 아이콘이 술잔 그림이라 전용 이미지 대신 사이트 기본 이미지를 쓴다. */
