@@ -72,7 +72,7 @@ erDiagram
 - 고유: `slug`
 - 외래 키: `category_id` → `categories.id` (지우면 `set null`)
 - 외래 키: `series_id` → `series.id` (지우면 `set null`)
-- 글을 지우면 함께 지워지는 것: 영어판, 태그 연결, 사진 기록, 댓글, 유입 경로
+- 글을 지우면 함께 지워지는 것: 영어판, 태그 연결, 사진 기록, 댓글, 유입 경로. 다른 글이 쓰는 사진의 기록은 지우지 않고 그 글로 옮깁니다([사진](#사진)).
 
 ### post_translations
 
