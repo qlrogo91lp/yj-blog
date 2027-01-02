@@ -6,10 +6,10 @@ import { SaveStatusAction } from '../_actions/save-status.action';
 
 export function BottomBar() {
   return (
-    <div className="sticky bottom-0 z-10 border-t bg-background px-4">
+    <div className="bg-background sticky bottom-0 z-10 -mx-8 border-t px-4 sm:mx-0">
       <SaveErrorAction />
-      <div className="flex items-center justify-between gap-2 py-3">
-        <div className="flex items-center gap-3">
+      <div className="flex items-center justify-between gap-2 py-2">
+        <div className="flex min-w-0 items-center gap-3">
           <PreviewButtonAction />
           <SaveStatusAction />
         </div>

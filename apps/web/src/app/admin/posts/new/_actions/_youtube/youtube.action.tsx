@@ -2,7 +2,6 @@
 
 import { useState } from 'react';
 import type { Editor } from '@tiptap/react';
-import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
@@ -11,8 +10,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { EditorButton } from '../../_components/editor-button';
+import { EditorInput } from '../../_components/editor-input';
 
 type Props = {
   editor: Editor | null;
@@ -48,7 +48,7 @@ export function YoutubeEmbedDialogAction({
           <div className="grid gap-4 py-4">
             <div className="grid gap-2">
               <Label htmlFor="youtube-url">YouTube URL</Label>
-              <Input
+              <EditorInput
                 id="youtube-url"
                 placeholder="https://www.youtube.com/watch?v=VIDEO_ID"
                 value={url}
@@ -57,9 +57,9 @@ export function YoutubeEmbedDialogAction({
             </div>
           </div>
           <DialogFooter>
-            <Button type="submit" disabled={!url}>
+            <EditorButton type="submit" disabled={!url}>
               삽입
-            </Button>
+            </EditorButton>
           </DialogFooter>
         </form>
       </DialogContent>

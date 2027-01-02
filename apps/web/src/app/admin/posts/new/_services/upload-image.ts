@@ -24,8 +24,7 @@ type UploadResult =
 
 export async function uploadImage(
   formData: FormData,
-  postId: number | null,
-  type: 'thumbnail' | 'content'
+  postId: number | null
 ): Promise<UploadResult> {
   if (!(await isAdmin())) {
     return { error: '인증이 필요합니다' };
@@ -48,7 +47,7 @@ export async function uploadImage(
     const resolvedPostId = postId ?? (await createDraftPost());
     const { key, index, url } = await putPostImage({
       postId: resolvedPostId,
-      type,
+      type: 'content',
       body: Buffer.from(await file.arrayBuffer()),
       contentType: file.type,
     });
@@ -56,7 +55,7 @@ export async function uploadImage(
     await db.insert(postImages).values({
       postId: resolvedPostId,
       key,
-      type,
+      type: 'content',
       index,
     });
 

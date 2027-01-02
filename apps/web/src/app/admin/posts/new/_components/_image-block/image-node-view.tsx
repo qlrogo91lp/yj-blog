@@ -2,6 +2,7 @@
 
 import { type NodeViewProps, NodeViewWrapper } from '@tiptap/react';
 import { cn } from '@/lib/utils';
+import { CoverButtonAction } from '../../_actions/cover-button.action';
 import type { ImageAlign, ImageSize } from '../../_utils/image-extension';
 
 /**
@@ -10,6 +11,7 @@ import type { ImageAlign, ImageSize } from '../../_utils/image-extension';
  * - <img>가 드래그 핸들: TipTap React NodeView는 [data-drag-handle]에서 시작한 드래그만 노드 이동으로 처리한다.
  */
 export function ImageNodeView({
+  editor,
   node,
   updateAttributes,
   selected,
@@ -27,18 +29,29 @@ export function ImageNodeView({
       data-size={size}
       data-align={align}
     >
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={src}
-        alt={alt}
-        data-size={size}
-        data-align={align}
-        data-drag-handle
+      {/* 세로 사진은 본문 폭보다 좁으므로, 대표 버튼이 본문 칸이 아니라 사진에 붙게 감싼다 */}
+      <div
         className={cn(
-          'cursor-grab active:cursor-grabbing',
-          selected && 'ring-2 ring-primary ring-offset-2'
+          'relative max-w-full',
+          size === 'full' ? 'w-full' : 'w-fit',
+          align !== 'left' && 'ml-auto',
+          align !== 'right' && 'mr-auto'
         )}
-      />
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={src}
+          alt={alt}
+          data-size={size}
+          data-align={align}
+          data-drag-handle
+          className={cn(
+            'peer cursor-grab active:cursor-grabbing',
+            selected && 'ring-2 ring-primary ring-offset-2'
+          )}
+        />
+        <CoverButtonAction editor={editor} src={src} selected={selected} />
+      </div>
       {(selected || caption) && (
         <input
           type="text"

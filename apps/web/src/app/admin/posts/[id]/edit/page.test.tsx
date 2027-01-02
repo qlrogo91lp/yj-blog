@@ -71,9 +71,6 @@ vi.mock('../../new/_actions/tag-selector.action', () => ({
 vi.mock('../../new/_actions/title-input.action', () => ({
   TitleInputAction: () => null,
 }));
-vi.mock('../../new/_actions/thumbnail-upload.action', () => ({
-  ThumbnailUploadAction: () => null,
-}));
 vi.mock('../../new/_actions/seo-section.action', () => ({
   SeoSectionAction: () => null,
 }));
@@ -82,6 +79,7 @@ vi.mock('../../new/_actions/wysiwyg-editor.action', () => ({
 }));
 vi.mock('../../new/_providers/editor.provider', () => ({
   EditorProvider: ({ children }: { children: React.ReactNode }) => children,
+  useEditorContext: () => ({ editor: null }),
 }));
 vi.mock('../../new/_actions/save-conflict.action', () => ({
   SaveConflictAction: () => null,

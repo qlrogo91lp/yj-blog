@@ -700,11 +700,7 @@ describe('useNewPostStore 저장 중 다른 글을 열었을 때', () => {
       vi.mocked(uploadImage)
         .mockReset()
         .mockResolvedValue({ url: 'a', postId: 1 });
-      const upload = store().uploadPhoto(
-        new File(['x'], 'a.png'),
-        'content',
-        () => true
-      );
+      const upload = store().uploadPhoto(new File(['x'], 'a.png'), () => true);
       await new Promise((resolve) => setTimeout(resolve, 20));
       expect(uploadImage).not.toHaveBeenCalled();
 
@@ -760,9 +756,9 @@ describe('useNewPostStore 저장 중 다른 글을 열었을 때', () => {
 describe('useNewPostStore 사진·태그와 저장이 겹칠 때', () => {
   type Uploaded = Awaited<ReturnType<typeof uploadImage>>;
   const photo = new File(['x'], 'a.png', { type: 'image/png' });
-  const upload = (type: 'thumbnail' | 'content' = 'content') =>
+  const upload = () =>
     store().runEdit(async (isCurrent) => {
-      const result = await store().uploadPhoto(photo, type, isCurrent);
+      const result = await store().uploadPhoto(photo, isCurrent);
       if (result && 'url' in result) {
         store().setContent(`${store().content}<img src="${result.url}">`);
       }
@@ -830,7 +826,7 @@ describe('useNewPostStore 사진·태그와 저장이 겹칠 때', () => {
   });
 
   it('새 글에 사진 두 장을 동시에 올려도 초안을 하나만 만든다', async () => {
-    await Promise.all([upload('thumbnail'), upload()]);
+    await Promise.all([upload(), upload()]);
 
     expect(vi.mocked(uploadImage).mock.calls.map((call) => call[1])).toEqual([
       null,
@@ -870,7 +866,7 @@ describe('useNewPostStore 사진·태그와 저장이 겹칠 때', () => {
     const compressed = deferred<void>();
     const uploading = store().runEdit(async (isCurrent) => {
       await compressed.promise;
-      return store().uploadPhoto(photo, 'content', isCurrent);
+      return store().uploadPhoto(photo, isCurrent);
     });
     store().initializePost(otherPost);
     compressed.resolve();

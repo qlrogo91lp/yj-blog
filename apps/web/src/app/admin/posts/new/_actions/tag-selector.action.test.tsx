@@ -61,6 +61,20 @@ describe('TagSelectorAction', () => {
     expect(screen.getByText('새태그')).toBeInTheDocument();
   });
 
+  it('X를 누르면 그 태그만 빠진다', () => {
+    store().setTagIds([1, 2]);
+    render(
+      <TagSelectorAction
+        allTags={[
+          { id: 1, name: '지갑', slug: 'wallet' },
+          { id: 2, name: '선물', slug: 'gift' },
+        ]}
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: '지갑 태그 빼기' }));
+    expect(store().tagIds).toEqual([2]);
+  });
+
   it('잇달아 만든 태그와 그 사이 고른 태그가 모두 남는다', async () => {
     render(
       <TagSelectorAction allTags={[{ id: 1, name: '기존', slug: 'old' }]} />

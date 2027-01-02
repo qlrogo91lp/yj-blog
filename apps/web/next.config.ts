@@ -1,4 +1,5 @@
 import type { NextConfig } from 'next';
+import { assetHostname } from './src/lib/asset-url';
 
 const nextConfig: NextConfig = {
   // `next dev`가 AI 도구용 AGENTS.md를 만들지 않게 한다. 규칙은 루트 CLAUDE.md에 둔다.
@@ -13,7 +14,7 @@ const nextConfig: NextConfig = {
     remotePatterns: [
       {
         protocol: 'https',
-        hostname: 'assets.yjlogs.com',
+        hostname: assetHostname,
       },
     ],
     // R2 원본에 Cache-Control이 없어 기본값 4시간으로 폴백하던 것을 1년으로 올린다.

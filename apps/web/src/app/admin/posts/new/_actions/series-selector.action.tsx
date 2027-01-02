@@ -1,13 +1,11 @@
 'use client';
 
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+import { Select, SelectContent, SelectValue } from '@/components/ui/select';
 import type { SeriesWithMeta } from '@/types';
+import {
+  EditorSelectItem,
+  EditorSelectTrigger,
+} from '../_components/editor-select';
 import { useNewPostStore } from '../_store';
 
 type Props = {
@@ -19,25 +17,23 @@ export function SeriesSelectorAction({ seriesList }: Props) {
   const setSeriesId = useNewPostStore((s) => s.setSeriesId);
 
   return (
-    <div className="mb-3">
-      <Select
-        value={seriesId?.toString() ?? 'none'}
-        onValueChange={(value) =>
-          setSeriesId(value === 'none' ? null : Number(value))
-        }
-      >
-        <SelectTrigger className="w-48">
-          <SelectValue placeholder="시리즈 선택" />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="none">시리즈 없음</SelectItem>
-          {seriesList.map((s) => (
-            <SelectItem key={s.id} value={s.id.toString()}>
-              {s.name}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </div>
+    <Select
+      value={seriesId?.toString() ?? 'none'}
+      onValueChange={(value) =>
+        setSeriesId(value === 'none' ? null : Number(value))
+      }
+    >
+      <EditorSelectTrigger className="w-full gap-1 px-2.5 sm:w-48 sm:gap-2 sm:px-3">
+        <SelectValue placeholder="시리즈 선택" />
+      </EditorSelectTrigger>
+      <SelectContent>
+        <EditorSelectItem value="none">시리즈 없음</EditorSelectItem>
+        {seriesList.map((s) => (
+          <EditorSelectItem key={s.id} value={s.id.toString()}>
+            {s.name}
+          </EditorSelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   );
 }
