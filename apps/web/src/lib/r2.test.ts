@@ -34,6 +34,23 @@ describe('deleteR2Objects', () => {
     expect(await deleteR2Objects(makeKeys(3))).toEqual(['images/1.png']);
   });
 
+  it.each([undefined, '', '/images/1.png'])(
+    '어느 파일인지 알 수 없는 오류(%s)가 있으면 묶음 전체를 돌려준다',
+    async (Key) => {
+      send.mockResolvedValue({ Errors: [{ Key }] } as never);
+
+      expect(await deleteR2Objects(makeKeys(3))).toEqual(makeKeys(3));
+    }
+  );
+
+  it('답이 없으면 기다리기를 멈출 수 있게 시간 제한을 건다', async () => {
+    await deleteR2Objects(makeKeys(1));
+
+    expect(send).toHaveBeenCalledWith(expect.anything(), {
+      abortSignal: expect.any(AbortSignal),
+    });
+  });
+
   it('한 묶음이 실패해도 나머지를 지우고, 실패한 묶음을 돌려준다', async () => {
     send.mockRejectedValueOnce(new Error('R2 오류'));
     const keys = makeKeys(1001);

@@ -56,9 +56,12 @@ describe('HanjanPage', () => {
     ).toHaveAttribute('href', mailto);
   });
 
-  it('출시 전이라 스토어 링크가 없다', () => {
-    const { container } = render(<HanjanPage />);
-    expect(container.querySelector('a[href*="apps.apple.com"]')).toBeNull();
+  it('첫 화면에서 App Store로 받을 수 있다', () => {
+    render(<HanjanPage />);
+    const hero = within(sectionOf('내가 정한 한도까지만, 천천히'));
+    expect(
+      hero.getByRole('link', { name: 'Download on the App Store' })
+    ).toHaveAttribute('href', 'https://apps.apple.com/kr/app/id6850462180');
   });
 
   it('본문 영역이 한국어로 표시된다', () => {

@@ -12,6 +12,7 @@ import {
   tags,
 } from '@/db/schema';
 import { deleteR2Objects } from '@/lib/r2';
+import { keysByAge, photoUses } from '@/test/photo-uses';
 import { removePost } from './remove-post';
 
 vi.mock('@clerk/nextjs/server', () => ({
@@ -210,11 +211,25 @@ describe('다른 글이 쓰는 사진', () => {
     expect(await removeUploader([oldKey])).toEqual([]);
   });
 
-  it('영문과 숫자가 없어 가릴 수 없는 사진은 남긴다', async () => {
-    await addPlainPost('user', { content: '<p>사진 없음</p>' });
+  it.each(photoUses)(
+    '글에 저장되는 모양(%s)이면 언제 올린 사진이든 남긴다',
+    async (_, toUse) => {
+      for (const key of Object.values(keysByAge)) {
+        await addPlainPost(key, await toUse(key));
+      }
 
-    expect(await removeUploader(['사진/세이코'])).toEqual([]);
-  });
+      expect(await removeUploader(Object.values(keysByAge))).toEqual([]);
+    }
+  );
+
+  it.each(['<p>사진 없음</p>', ''])(
+    '영문과 숫자가 없어 가릴 수 없는 사진은 남긴다(본문 "%s")',
+    async (content) => {
+      await addPlainPost('user', { content });
+
+      expect(await removeUploader(['사진/세이코'])).toEqual([]);
+    }
+  );
 
   it('함께 쓰지 않는 사진만 지운다. 이름이 비슷해도 다른 사진이면 지운다', async () => {
     const similar = 'images/post-1/image1-1767312000000-ab12cd35.png';
@@ -229,6 +244,41 @@ describe('다른 글이 쓰는 사진', () => {
       { postId: userId, key: 'images/post-2/own.png' },
       { postId: userId, key: photoKey },
     ]);
+  });
+
+  // 2026-08 전에 올린 사진은 key에 시각이 없다. 조각이 짧아 다른 글의 글자에 걸리기 쉽다
+  const shortKeys = ['images/post-3/image1.png', 'images/post-3/thumbnail.png'];
+  const otherKeys = [
+    'images/post-4/image1.png',
+    'images/post-4/image3.png',
+    'images/post-4/image10.png',
+    'images/post-13/image1.png',
+    'images/post-30/image1.png',
+    'images/post-3/image11.png',
+    'images/post-5/image1-1786300000000.png',
+    'images/post-5/thumbnail-1786300000000.png',
+    'images/post-6/image1-1767312000003-3b12cd34.png',
+  ];
+
+  it('시각이 없는 옛 key도 다른 글의 번호나 시각에 걸리지 않고 지워진다', async () => {
+    await addPlainPost('other', {
+      content: otherKeys.map((key) => img(`${host}/${key}`)).join(''),
+      thumbnailUrl: `${host}/images/post-13/thumbnail.png`,
+    });
+
+    expect(await removeUploader(shortKeys)).toEqual(shortKeys);
+  });
+
+  it.each([
+    ['그대로', `${host}/${shortKeys[0]}`],
+    [
+      '크기 변환 주소',
+      `/_next/image?url=${encodeURIComponent(`${host}/${shortKeys[0]}`)}&amp;w=828`,
+    ],
+  ])('시각이 없는 옛 key도 쓰면(%s) 남긴다', async (_, src) => {
+    await addPlainPost('user', { content: img(src) });
+
+    expect(await removeUploader(shortKeys)).toEqual([shortKeys[1]]);
   });
 
   it('그 글의 영어판에서만 쓰던 사진은 지운다', async () => {
