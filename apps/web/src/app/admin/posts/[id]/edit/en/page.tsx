@@ -69,6 +69,7 @@ export default async function EditEnglishPostPage({ params }: Props) {
           seriesName={series?.name ?? null}
         />
       }
+      tagPlaceholder="영어 태그를 입력하세요"
       manage={<EnglishManageAction />}
       allTags={allTags}
     />

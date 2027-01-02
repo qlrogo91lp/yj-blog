@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest';
-import { uploadImage } from './_services/upload-image';
 import { useNewPostStore } from './_store';
+import { sendPhoto } from './_utils/send-photo';
 
 const chunk = vi.hoisted(() => {
   let load!: () => void;
@@ -11,7 +11,7 @@ vi.mock('./_services/save-post', async () => {
   await chunk.loaded;
   return { savePost: vi.fn() };
 });
-vi.mock('./_services/upload-image', () => ({ uploadImage: vi.fn() }));
+vi.mock('./_utils/send-photo', () => ({ sendPhoto: vi.fn() }));
 
 const store = () => useNewPostStore.getState();
 const flush = () => new Promise((resolve) => setTimeout(resolve, 20));
@@ -20,12 +20,12 @@ beforeEach(() => store().reset());
 
 it('저장 코드를 받는 사이 새 글로 옮겨도 새 글의 업로드가 겹쳐 나가지 않는다', async () => {
   let finishFirst!: (value: { url: string; postId: number }) => void;
-  vi.mocked(uploadImage)
+  vi.mocked(sendPhoto)
     .mockReturnValueOnce(new Promise((resolve) => (finishFirst = resolve)))
     .mockResolvedValue({ url: 'b', postId: 7 });
   const upload = () =>
     store().runEdit((isCurrent) =>
-      store().uploadPhoto(new File(['x'], 'a.png'), 'content', isCurrent)
+      store().uploadPhoto(new File(['x'], 'a.png'), isCurrent)
     );
 
   store().setTitle('앞 글');
@@ -38,11 +38,11 @@ it('저장 코드를 받는 사이 새 글로 옮겨도 새 글의 업로드가 
   await save;
   const second = upload();
   await flush();
-  expect(uploadImage).toHaveBeenCalledTimes(1);
+  expect(sendPhoto).toHaveBeenCalledTimes(1);
 
   finishFirst({ url: 'a', postId: 7 });
   await Promise.all([first, second]);
-  expect(vi.mocked(uploadImage).mock.calls.map((call) => call[1])).toEqual([
+  expect(vi.mocked(sendPhoto).mock.calls.map((call) => call[1])).toEqual([
     null,
     7,
   ]);

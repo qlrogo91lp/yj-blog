@@ -1,13 +1,14 @@
 'use client';
 
 import { ArrowLeft, ArrowRight, Settings, Trash2 } from 'lucide-react';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
+import { useFollowUpPress } from '../../_hooks/useFollowUpPress';
+import { EditorInput } from '../editor-input';
 
 type Props = {
   index: number;
@@ -30,9 +31,11 @@ export function GallerySlideToolbar({
   onAltChange,
   onDelete,
 }: Props) {
+  const isFollowUpPress = useFollowUpPress();
+
   return (
     <div
-      className="flex items-center gap-1 rounded-md border border-border bg-background p-1 shadow-md"
+      className="flex flex-wrap items-center gap-0.5 rounded-md border border-border bg-background p-1 shadow-md"
       role="toolbar"
     >
       <button
@@ -40,18 +43,18 @@ export function GallerySlideToolbar({
         aria-label="왼쪽으로 이동"
         disabled={index === 0}
         onClick={() => onMove(index - 1)}
-        className="rounded p-1.5 hover:bg-accent disabled:opacity-40 disabled:hover:bg-transparent cursor-pointer"
+        className="flex size-10 items-center justify-center rounded-md hover:bg-accent disabled:opacity-40 disabled:hover:bg-transparent cursor-pointer"
       >
-        <ArrowLeft size={16} />
+        <ArrowLeft size={20} />
       </button>
       <button
         type="button"
         aria-label="오른쪽으로 이동"
         disabled={index === total - 1}
         onClick={() => onMove(index + 1)}
-        className="rounded p-1.5 hover:bg-accent disabled:opacity-40 disabled:hover:bg-transparent cursor-pointer"
+        className="flex size-10 items-center justify-center rounded-md hover:bg-accent disabled:opacity-40 disabled:hover:bg-transparent cursor-pointer"
       >
-        <ArrowRight size={16} />
+        <ArrowRight size={20} />
       </button>
 
       <Popover>
@@ -59,9 +62,9 @@ export function GallerySlideToolbar({
           <button
             type="button"
             aria-label="캡션과 대체 텍스트 설정"
-            className="rounded p-1.5 hover:bg-accent cursor-pointer"
+            className="flex size-10 items-center justify-center rounded-md hover:bg-accent cursor-pointer"
           >
-            <Settings size={16} />
+            <Settings size={20} />
           </button>
         </PopoverTrigger>
         <PopoverContent side="bottom" align="center" className="w-72">
@@ -71,7 +74,7 @@ export function GallerySlideToolbar({
           >
             캡션
           </Label>
-          <Input
+          <EditorInput
             id={`gallery-caption-${index}`}
             value={caption}
             onChange={(e) => onCaptionChange(e.target.value)}
@@ -83,7 +86,7 @@ export function GallerySlideToolbar({
           >
             대체 텍스트 (alt)
           </Label>
-          <Input
+          <EditorInput
             id={`gallery-alt-${index}`}
             value={alt}
             onChange={(e) => onAltChange(e.target.value)}
@@ -95,10 +98,14 @@ export function GallerySlideToolbar({
       <button
         type="button"
         aria-label="슬라이드 삭제"
-        onClick={onDelete}
-        className="rounded p-1.5 text-destructive hover:bg-destructive/10 cursor-pointer"
+        // 두 번 누르기의 두 번째가 그 자리에 뜬 이 버튼에 와도 지우지 않는다
+        onClick={(e) => {
+          if (isFollowUpPress(e)) return;
+          onDelete();
+        }}
+        className="flex size-10 items-center justify-center rounded-md text-destructive hover:bg-destructive/10 cursor-pointer"
       >
-        <Trash2 size={16} />
+        <Trash2 size={20} />
       </button>
     </div>
   );

@@ -40,6 +40,7 @@ vi.mock('../../../new/_actions/seo-section.action', () => ({
 }));
 vi.mock('../../../new/_providers/editor.provider', () => ({
   EditorProvider: ({ children }: { children: React.ReactNode }) => children,
+  useEditorContext: () => ({ editor: null }),
 }));
 vi.mock('../../../new/_providers/auto-save.provider', () => ({
   AutoSaveProvider: () => null,
@@ -108,7 +109,7 @@ it('영어판이 없으면 한국어 본문과 사진만 채우고 저장할 것
   expect(selectIsDirty(store())).toBe(false);
   expect(screen.getByText('한국어 제목')).toBeInTheDocument();
   expect(
-    screen.getByText('카테고리 시계(Watches) · 시리즈 세이코 · 썸네일')
+    screen.getByText('시계(Watches) · 세이코 · 대표 사진 없음')
   ).toBeInTheDocument();
 });
 

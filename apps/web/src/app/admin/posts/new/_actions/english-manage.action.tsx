@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
-import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
@@ -12,6 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { EditorButton } from '../_components/editor-button';
 import { useNewPostStore } from '../_store';
 import { reportSaveFailure } from '../_utils/report-save-failure';
 
@@ -66,14 +66,13 @@ export function EnglishManageAction() {
               영어 주소가 닫힙니다. 쓴 내용은 남고, 한국어판은 그대로입니다.
             </p>
           </div>
-          <Button
+          <EditorButton
             variant="outline"
-            size="sm"
             onClick={handleRevert}
             disabled={isBusy}
           >
             되돌리기
-          </Button>
+          </EditorButton>
         </div>
       )}
 
@@ -84,41 +83,40 @@ export function EnglishManageAction() {
             영어 제목, 본문, 태그가 지워집니다. 한국어판과 댓글은 그대로입니다.
           </p>
         </div>
-        <Button
+        <EditorButton
           variant="outline"
-          size="sm"
           className="text-destructive"
           onClick={() => setIsDeleteOpen(true)}
           disabled={isBusy}
         >
           지우기
-        </Button>
+        </EditorButton>
       </div>
 
       <Dialog open={isDeleteOpen} onOpenChange={handleOpenChange}>
         <DialogContent showCloseButton={!isDeleting}>
           <DialogHeader>
             <DialogTitle>영어판 지우기</DialogTitle>
-            <DialogDescription>
+            <DialogDescription className="wrap-anywhere">
               &ldquo;{title || '(제목 없음)'}&rdquo;를 지울까요? 되돌릴 수
               없습니다. 한국어판과 댓글은 그대로 남습니다.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button
+            <EditorButton
               variant="outline"
               onClick={() => handleOpenChange(false)}
               disabled={isDeleting}
             >
               취소
-            </Button>
-            <Button
+            </EditorButton>
+            <EditorButton
               variant="destructive"
               onClick={handleDelete}
               disabled={isBusy}
             >
               {isDeleting ? '지우는 중...' : '영어판 지우기'}
-            </Button>
+            </EditorButton>
           </DialogFooter>
         </DialogContent>
       </Dialog>

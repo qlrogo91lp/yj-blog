@@ -1,6 +1,9 @@
 import { Node } from '@tiptap/core';
 import { ReactNodeViewRenderer } from '@tiptap/react';
 import { GalleryNodeView } from '../_components/_gallery/gallery-node-view';
+import { useNewPostStore } from '../_store';
+import { parseUploadId } from './image-extension';
+import { getPhotoSrc } from './photo-state';
 
 export type GalleryImage = {
   src: string;
@@ -8,6 +11,8 @@ export type GalleryImage = {
   caption: string;
   width: number;
   height: number;
+  /** 이 화면에서 넣은 사진이면 그 상태를 찾는 값. 저장할 때는 뺀다 */
+  uploadId?: string;
 };
 
 function toNumber(value: string | null): number {
@@ -19,6 +24,8 @@ function parseFigures(el: HTMLElement): GalleryImage[] {
   return Array.from(el.querySelectorAll('figure')).flatMap((figure) => {
     const img = figure.querySelector('img');
     if (!img) return [];
+    const uploadId = parseUploadId(img);
+    if (!uploadId && !img.hasAttribute('src')) return [];
     return [
       {
         src: img.getAttribute('src') ?? '',
@@ -26,6 +33,7 @@ function parseFigures(el: HTMLElement): GalleryImage[] {
         caption: figure.querySelector('figcaption')?.textContent ?? '',
         width: toNumber(img.getAttribute('width')),
         height: toNumber(img.getAttribute('height')),
+        ...(uploadId ? { uploadId } : {}),
       },
     ];
   });
@@ -53,6 +61,7 @@ export const Gallery = Node.create({
 
   renderHTML({ node }) {
     const images = (node.attrs.images ?? []) as GalleryImage[];
+    const { photos } = useNewPostStore.getState();
     return [
       'div',
       { 'data-gallery': '' },
@@ -60,7 +69,8 @@ export const Gallery = Node.create({
         const img = [
           'img',
           {
-            src: image.src,
+            src: getPhotoSrc(image, photos),
+            ...(image.uploadId ? { 'data-upload-id': image.uploadId } : {}),
             alt: image.alt,
             ...(image.width ? { width: String(image.width) } : {}),
             ...(image.height ? { height: String(image.height) } : {}),

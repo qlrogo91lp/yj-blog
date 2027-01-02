@@ -9,7 +9,6 @@ import {
   Settings,
   Trash2,
 } from 'lucide-react';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
   Popover,
@@ -17,7 +16,9 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
+import { useFollowUpPress } from '../../_hooks/useFollowUpPress';
 import type { ImageAlign, ImageSize } from '../../_utils/image-extension';
+import { EditorInput } from '../editor-input';
 
 type Props = {
   size: ImageSize;
@@ -56,10 +57,11 @@ export function ImageToolbar({
   onDelete,
 }: Props) {
   const alignDisabled = size !== 'small';
+  const isFollowUpPress = useFollowUpPress();
 
   return (
     <div
-      className="flex items-center gap-1 rounded-md border border-border bg-background p-1 shadow-md"
+      className="flex max-w-[calc(100vw-1rem)] items-center gap-0.5 rounded-md border border-border bg-background p-1 shadow-md"
       role="toolbar"
     >
       {alignOptions.map(({ value, label, icon: Icon }) => (
@@ -74,18 +76,18 @@ export function ImageToolbar({
           }
           onClick={() => onAlignChange(value)}
           className={cn(
-            'rounded p-1.5 hover:bg-accent disabled:opacity-40 disabled:hover:bg-transparent cursor-pointer',
+            'flex size-10 items-center justify-center rounded-md hover:bg-accent disabled:opacity-40 disabled:hover:bg-transparent cursor-pointer',
             align === value &&
               !alignDisabled &&
               'bg-primary text-primary-foreground hover:bg-primary/90',
             alignDisabled && 'cursor-not-allowed'
           )}
         >
-          <Icon size={16} />
+          <Icon size={20} />
         </button>
       ))}
 
-      <div className="mx-1 h-5 w-px bg-border" />
+      <div className="mx-0.5 h-5 w-px shrink-0 bg-border sm:mx-1" />
 
       {sizeOptions.map(({ value, label, icon: Icon }) => (
         <button
@@ -95,32 +97,32 @@ export function ImageToolbar({
           aria-pressed={size === value}
           onClick={() => onSizeChange(value)}
           className={cn(
-            'rounded px-2 py-1 text-xs hover:bg-accent cursor-pointer',
+            'flex h-10 min-w-10 items-center justify-center rounded-md px-2 text-[15px] whitespace-nowrap hover:bg-accent cursor-pointer',
             size === value &&
               'bg-primary text-primary-foreground hover:bg-primary/90'
           )}
         >
-          {Icon ? <Icon size={16} /> : label}
+          {Icon ? <Icon size={20} /> : label}
         </button>
       ))}
 
-      <div className="mx-1 h-5 w-px bg-border" />
+      <div className="mx-0.5 h-5 w-px shrink-0 bg-border sm:mx-1" />
 
       <Popover>
         <PopoverTrigger asChild>
           <button
             type="button"
             aria-label="대체 텍스트 설정"
-            className="rounded p-1.5 hover:bg-accent cursor-pointer"
+            className="flex size-10 items-center justify-center rounded-md hover:bg-accent cursor-pointer"
           >
-            <Settings size={16} />
+            <Settings size={20} />
           </button>
         </PopoverTrigger>
         <PopoverContent side="bottom" align="center" className="w-72">
           <Label htmlFor="image-alt-input" className="mb-1 block text-xs">
             대체 텍스트 (alt)
           </Label>
-          <Input
+          <EditorInput
             id="image-alt-input"
             value={alt}
             onChange={(e) => onAltChange(e.target.value)}
@@ -129,15 +131,19 @@ export function ImageToolbar({
         </PopoverContent>
       </Popover>
 
-      <div className="mx-1 h-5 w-px bg-border" />
+      <div className="mx-0.5 h-5 w-px shrink-0 bg-border sm:mx-1" />
 
       <button
         type="button"
         aria-label="이미지 삭제"
-        onClick={onDelete}
-        className="rounded p-1.5 text-destructive hover:bg-destructive/10 cursor-pointer"
+        // 두 번 누르면 이어서 골라진 다음 사진까지 지워진다
+        onClick={(e) => {
+          if (isFollowUpPress(e)) return;
+          onDelete();
+        }}
+        className="flex size-10 items-center justify-center rounded-md text-destructive hover:bg-destructive/10 cursor-pointer"
       >
-        <Trash2 size={16} />
+        <Trash2 size={20} />
       </button>
     </div>
   );

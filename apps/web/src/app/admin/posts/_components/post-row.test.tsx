@@ -120,11 +120,11 @@ describe('PostRow', () => {
     expect(screen.getByText(/본문 320자/)).toBeInTheDocument();
   });
 
-  it('썸네일이 없으면 플레이스홀더를 보여준다', () => {
+  it('대표 사진이 없으면 플레이스홀더를 보여준다', () => {
     render(<PostRow post={draftPost} />);
 
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
-    expect(screen.getByText('썸네일 없음')).toBeInTheDocument();
+    expect(screen.getByText('대표 사진 없음')).toBeInTheDocument();
   });
 
   it('제목이 비어 있으면 (제목 없음)으로 표시한다', () => {

@@ -4,7 +4,6 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { formatDistanceToNow } from 'date-fns';
 import { ko } from 'date-fns/locale';
-import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
@@ -12,6 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { EditorButton } from '../_components/editor-button';
 import { useNewPostStore } from '../_store';
 import { reportSaveFailure } from '../_utils/report-save-failure';
 
@@ -70,28 +70,26 @@ export function SaveConflictAction() {
             { addSuffix: true, locale: ko }
           )} 저장`}
         >
-          <Button
+          <EditorButton
             variant="outline"
-            size="sm"
             onClick={handleOpenSaved}
             disabled={isSaving || isKeeping}
           >
             저장된 글 열기
-          </Button>
+          </EditorButton>
         </Choice>
         <Choice
           heading="이 화면에서 쓴 글"
           title={title}
           detail={`본문 ${countCharacters(content).toLocaleString()}자 · 저장 안 됨`}
         >
-          <Button
+          <EditorButton
             variant="outline"
-            size="sm"
             onClick={handleKeepMine}
             disabled={isSaving || isKeeping}
           >
             내 글로 저장
-          </Button>
+          </EditorButton>
         </Choice>
       </DialogContent>
     </Dialog>
@@ -110,7 +108,7 @@ function Choice({
   children: React.ReactNode;
 }) {
   return (
-    <section className="flex items-center gap-4 rounded-md border p-3 text-sm">
+    <section className="flex min-w-0 items-center gap-4 rounded-md border p-3 text-sm">
       <div className="min-w-0 flex-1">
         <h3 className="text-muted-foreground text-xs">{heading}</h3>
         <p className="mt-1 truncate font-medium">{title || '(제목 없음)'}</p>

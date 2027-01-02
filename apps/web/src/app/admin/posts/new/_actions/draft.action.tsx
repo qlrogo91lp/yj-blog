@@ -2,7 +2,7 @@
 
 import { Save } from 'lucide-react';
 import { toast } from 'sonner';
-import { Button } from '@/components/ui/button';
+import { EditorButton } from '../_components/editor-button';
 import { useNewPostStore } from '../_store';
 import { getStatusChangeMessage } from '../_utils/get-status-change-message';
 import { reportSaveFailure } from '../_utils/report-save-failure';
@@ -25,14 +25,13 @@ export function DraftAction() {
   };
 
   return (
-    <Button
+    <EditorButton
       variant="outline"
-      size="sm"
       onClick={handleClick}
       disabled={saveStatus === 'saving'}
     >
-      <Save size={16} />
+      <Save />
       {isPublished ? '저장' : '임시저장'}
-    </Button>
+    </EditorButton>
   );
 }

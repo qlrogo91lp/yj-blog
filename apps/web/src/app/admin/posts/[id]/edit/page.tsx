@@ -5,10 +5,8 @@ import { selectPostById } from '@/db/queries/posts';
 import { selectSeriesList } from '@/db/queries/series';
 import { getAllTags, selectTagsByPostId } from '@/db/queries/tags';
 import { requireAdmin } from '@/lib/admin-auth';
-import { CategorySelectorAction } from '../../new/_actions/category-selector.action';
 import { LocaleBarAction } from '../../new/_actions/locale-bar.action';
-import { SeriesSelectorAction } from '../../new/_actions/series-selector.action';
-import { ThumbnailUploadAction } from '../../new/_actions/thumbnail-upload.action';
+import { ClassificationFields } from '../../new/_components/classification-fields';
 import { PostEditor } from '../../new/_components/post-editor';
 import { toEditorHtml } from '../../new/_utils/to-editor-html';
 import { PostInitHandler } from './_handlers/post-init.handler';
@@ -35,6 +33,7 @@ export default async function EditPostPage({ params }: Props) {
     ]);
 
   if (!post) notFound();
+  const hasEnglish = !!version?.english;
 
   return (
     <PostEditor
@@ -53,12 +52,13 @@ export default async function EditPostPage({ params }: Props) {
         />
       }
       classification={
-        <>
-          <CategorySelectorAction categories={categories} />
-          <SeriesSelectorAction seriesList={seriesList} />
-        </>
+        <ClassificationFields
+          categories={categories}
+          seriesList={seriesList}
+          hasEnglish={hasEnglish}
+        />
       }
-      thumbnail={<ThumbnailUploadAction />}
+      tagPlaceholder={hasEnglish ? '한국어 태그를 입력하세요' : undefined}
       allTags={allTags}
     />
   );

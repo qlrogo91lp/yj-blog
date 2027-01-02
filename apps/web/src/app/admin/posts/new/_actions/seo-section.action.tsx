@@ -3,13 +3,13 @@
 import { useState } from 'react';
 import { ChevronDown, ChevronRight, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { getPostPath } from '@/lib/post-locale';
 import { generateSlug } from '@/lib/slugify';
 import { CharacterCounter } from '../_components/character-counter';
+import { EditorButton } from '../_components/editor-button';
+import { EditorInput } from '../_components/editor-input';
 import { generateExcerpt } from '../_services/generate-excerpt';
 import { selectLocale, useNewPostStore } from '../_store';
 
@@ -55,7 +55,7 @@ export function SeoSectionAction() {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center gap-2 px-4 py-3 text-sm font-medium hover:bg-accent/50 cursor-pointer"
+        className="flex w-full items-center gap-2 px-4 py-3 text-[15px] font-medium hover:bg-accent/50 cursor-pointer"
       >
         {open ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
         SEO 설정
@@ -76,7 +76,7 @@ export function SeoSectionAction() {
               <Label htmlFor="seo-slug" className="mb-1 block">
                 URL slug
               </Label>
-              <Input
+              <EditorInput
                 id="seo-slug"
                 value={slug}
                 onChange={(e) => setSlug(e.target.value.trim())}
@@ -105,25 +105,25 @@ export function SeoSectionAction() {
               />
             </div>
             <Textarea
+              className="text-[15px] md:text-[15px]"
               id="seo-excerpt"
               value={excerpt}
               onChange={(e) => setExcerpt(e.target.value)}
               placeholder={`${isEnglish ? '검색' : '글 목록과 검색'} 결과 설명에 쓰입니다. AI 버튼으로 초안을 생성한 뒤 다듬으세요.`}
               rows={3}
             />
-            <Button
+            <EditorButton
               type="button"
               variant="outline"
-              size="sm"
               className="mt-2"
               disabled={isGenerating || content.length === 0}
               onClick={handleGenerate}
             >
-              <Sparkles size={16} />
+              <Sparkles />
               {isGenerating
                 ? '생성 중…'
                 : `AI로 ${isEnglish ? '영어 ' : ''}요약 생성`}
-            </Button>
+            </EditorButton>
           </div>
 
           <div>
@@ -135,7 +135,7 @@ export function SeoSectionAction() {
                 hardMax={100}
               />
             </div>
-            <Input
+            <EditorInput
               id="seo-meta-title"
               value={metaTitle}
               onChange={(e) => setMetaTitle(e.target.value)}

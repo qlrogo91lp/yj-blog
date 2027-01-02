@@ -9,7 +9,7 @@ import { selectIsDirty, selectLocale, useNewPostStore } from './_store';
 
 vi.mock('./_services/save-post', () => ({ savePost: vi.fn() }));
 vi.mock('./_services/save-translation', () => ({ saveTranslation: vi.fn() }));
-vi.mock('./_services/upload-image', () => ({ uploadImage: vi.fn() }));
+vi.mock('./_utils/send-photo', () => ({ sendPhoto: vi.fn() }));
 vi.mock('../_services/edit-translation-status', () => ({
   editTranslationStatus: vi.fn(),
 }));

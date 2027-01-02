@@ -4,16 +4,19 @@ import { useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
-import { Input } from '@/components/ui/input';
 import type { TagSummary } from '@/types';
 import { addTag } from '../_services/add-tag';
 import { useNewPostStore } from '../_store';
 
 type Props = {
   allTags: TagSummary[];
+  placeholder?: string;
 };
 
-export function TagSelectorAction({ allTags: savedTags }: Props) {
+export function TagSelectorAction({
+  allTags: savedTags,
+  placeholder = '태그를 입력하세요',
+}: Props) {
   const tagIds = useNewPostStore((s) => s.tagIds);
   const setTagIds = useNewPostStore((s) => s.setTagIds);
   const runEdit = useNewPostStore((s) => s.runEdit);
@@ -92,9 +95,26 @@ export function TagSelectorAction({ allTags: savedTags }: Props) {
   };
 
   return (
-    <div className="mb-4 w-full max-w-md">
-      <div className="relative">
-        <Input
+    <div className="flex flex-wrap items-center gap-2 py-1">
+      {selectedTags.map((tag) => (
+        <Badge
+          key={tag.id}
+          variant="secondary"
+          className="h-8 max-w-full gap-0.5 py-0 pr-0.5 pl-3 text-sm"
+        >
+          <span className="truncate">{tag.name}</span>
+          <button
+            type="button"
+            aria-label={`${tag.name} 태그 빼기`}
+            onClick={() => removeTag(tag.id)}
+            className="hover:bg-foreground/10 flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full"
+          >
+            <X size={16} />
+          </button>
+        </Badge>
+      ))}
+      <div className="relative min-w-44 flex-1">
+        <input
           ref={inputRef}
           value={input}
           onChange={(e) => {
@@ -104,11 +124,11 @@ export function TagSelectorAction({ allTags: savedTags }: Props) {
           onFocus={() => setIsOpen(true)}
           onBlur={() => setTimeout(() => setIsOpen(false), 150)}
           onKeyDown={handleKeyDown}
-          placeholder="태그를 입력하세요"
-          className="border-0 border-b rounded-none px-0 shadow-none focus-visible:ring-0 bg-transparent text-sm"
+          placeholder={placeholder}
+          className="placeholder:text-muted-foreground h-8 w-full bg-transparent text-[15px] outline-none"
         />
         {isOpen && (filtered.length > 0 || input.trim()) && (
-          <div className="absolute left-0 top-full z-50 w-full rounded-md border bg-popover shadow-md mt-1">
+          <div className="bg-popover absolute top-full left-0 z-50 mt-1 w-full max-w-md rounded-md border shadow-md">
             {filtered.slice(0, 8).map((tag) => (
               <button
                 key={tag.id}
@@ -117,7 +137,7 @@ export function TagSelectorAction({ allTags: savedTags }: Props) {
                   e.preventDefault();
                   selectTag(tag);
                 }}
-                className="w-full px-3 py-1.5 text-left text-sm hover:bg-accent"
+                className="hover:bg-accent w-full px-3 py-2 text-left text-[15px]"
               >
                 {tag.name}
               </button>
@@ -126,29 +146,13 @@ export function TagSelectorAction({ allTags: savedTags }: Props) {
               !allTags.find(
                 (t) => t.name.toLowerCase() === input.trim().toLowerCase()
               ) && (
-                <div className="px-3 py-1.5 text-xs text-muted-foreground border-t">
+                <div className="text-muted-foreground border-t px-3 py-2 text-[13px]">
                   Enter로 &quot;{input.trim()}&quot; 생성
                 </div>
               )}
           </div>
         )}
       </div>
-      {selectedTags.length > 0 && (
-        <div className="flex flex-wrap gap-1.5 mt-2">
-          {selectedTags.map((tag) => (
-            <Badge key={tag.id} variant="secondary" className="gap-1 pr-1">
-              {tag.name}
-              <button
-                type="button"
-                onClick={() => removeTag(tag.id)}
-                className="rounded-full hover:bg-muted cursor-pointer"
-              >
-                <X size={12} />
-              </button>
-            </Badge>
-          ))}
-        </div>
-      )}
     </div>
   );
 }

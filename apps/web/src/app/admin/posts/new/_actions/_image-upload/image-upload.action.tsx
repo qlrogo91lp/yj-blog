@@ -2,8 +2,6 @@
 
 import { useState } from 'react';
 import type { Editor } from '@tiptap/react';
-import { toast } from 'sonner';
-import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
@@ -12,10 +10,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { useNewPostStore } from '../../_store';
-import { compressImage } from '../../_utils/compress-image';
+import { EditorButton } from '../../_components/editor-button';
+import { EditorInput } from '../../_components/editor-input';
+import { useEditorContext } from '../../_providers/editor.provider';
 
 type Props = {
   editor: Editor | null;
@@ -25,28 +23,14 @@ type Props = {
 
 export function ImageUploadDialogAction({ editor, open, onOpenChange }: Props) {
   const [url, setUrl] = useState('');
-  const [isUploading, setIsUploading] = useState(false);
-  const runEdit = useNewPostStore((s) => s.runEdit);
-  const uploadPhoto = useNewPostStore((s) => s.uploadPhoto);
+  const { uploadFiles } = useEditorContext();
 
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setIsUploading(true);
-    await runEdit(async (isCurrent) => {
-      const result = await uploadPhoto(
-        await compressImage(file),
-        'content',
-        isCurrent
-      );
-      if (!result) return;
-      if ('url' in result) {
-        setUrl(result.url);
-      } else {
-        toast.error(result.error);
-      }
-    });
-    setIsUploading(false);
+  // 고르면 바로 닫고, 붙여넣은 사진과 똑같이 본문에서 올린다
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []);
+    if (files.length === 0) return;
+    onOpenChange(false);
+    uploadFiles?.(files);
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -70,16 +54,15 @@ export function ImageUploadDialogAction({ editor, open, onOpenChange }: Props) {
           <div className="grid gap-4 py-4">
             <div className="grid gap-2">
               <Label>파일 업로드</Label>
-              <Input
+              <EditorInput
                 type="file"
                 accept="image/*"
                 onChange={handleFileChange}
-                disabled={isUploading}
               />
             </div>
             <div className="grid gap-2">
               <Label htmlFor="image-url">또는 URL 직접 입력</Label>
-              <Input
+              <EditorInput
                 id="image-url"
                 placeholder="https://example.com/image.png"
                 value={url}
@@ -88,9 +71,9 @@ export function ImageUploadDialogAction({ editor, open, onOpenChange }: Props) {
             </div>
           </div>
           <DialogFooter>
-            <Button type="submit" disabled={!url || isUploading}>
-              {isUploading ? '업로드 중...' : '삽입'}
-            </Button>
+            <EditorButton type="submit" disabled={!url}>
+              삽입
+            </EditorButton>
           </DialogFooter>
         </form>
       </DialogContent>

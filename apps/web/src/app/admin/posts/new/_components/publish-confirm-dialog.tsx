@@ -1,4 +1,4 @@
-import { Button } from '@/components/ui/button';
+import { LoaderCircle } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -8,6 +8,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import type { PostLocale } from '@/lib/post-locale';
+import { EditorButton } from './editor-button';
 
 type Props = {
   open: boolean;
@@ -16,6 +17,10 @@ type Props = {
   isPublishing: boolean;
   isSaving: boolean;
   locale?: PostLocale;
+  /** 발행 전에 올리는 사진이 있으면 몇 장째인지("2/4"). 한 장이면 빈 글자 */
+  photoProgress?: string | null;
+  /** 올리지 못해 빠지는 사진 수 */
+  failedPhotoCount?: number;
 };
 
 const copy = {
@@ -37,30 +42,57 @@ export function PublishConfirmDialog({
   isPublishing,
   isSaving,
   locale = 'ko',
+  photoProgress = null,
+  failedPhotoCount = 0,
 }: Props) {
   // 발행 요청이 나간 뒤에는 되돌릴 수 없으므로 결과가 올 때까지 창을 닫지 않는다
   const handleOpenChange = (next: boolean) => {
     if (!isPublishing) onOpenChange(next);
   };
 
+  const isWaitingPhotos = isPublishing && photoProgress !== null;
+
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent showCloseButton={!isPublishing}>
         <DialogHeader>
           <DialogTitle>{copy[locale].title}</DialogTitle>
-          <DialogDescription>{copy[locale].description}</DialogDescription>
+          <DialogDescription>
+            {isWaitingPhotos ? (
+              <>
+                사진을 모두 올린 뒤 발행합니다.
+                {photoProgress && ` (${photoProgress})`}
+              </>
+            ) : (
+              copy[locale].description
+            )}
+            {!isPublishing && failedPhotoCount > 0 && (
+              <>
+                {' '}
+                <br />
+                올리지 못한 사진 {failedPhotoCount}장은 빠집니다.
+              </>
+            )}
+          </DialogDescription>
         </DialogHeader>
         <DialogFooter>
-          <Button
+          <EditorButton
             variant="outline"
             onClick={() => handleOpenChange(false)}
             disabled={isPublishing}
           >
             취소
-          </Button>
-          <Button onClick={onConfirm} disabled={isSaving}>
-            발행
-          </Button>
+          </EditorButton>
+          <EditorButton onClick={onConfirm} disabled={isSaving}>
+            {isPublishing ? (
+              <>
+                <LoaderCircle className="animate-spin motion-reduce:animate-none" />
+                발행 중
+              </>
+            ) : (
+              '발행'
+            )}
+          </EditorButton>
         </DialogFooter>
       </DialogContent>
     </Dialog>

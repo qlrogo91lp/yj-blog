@@ -82,9 +82,9 @@ describe('PublishAction', () => {
     await click(screen.getByRole('button', { name: '발행' }));
     await click(dialogButton('발행'));
 
-    expect(dialogButton('발행')).toBeDisabled();
+    expect(dialogButton('발행 중')).toBeDisabled();
     expect(dialogButton('취소')).toBeDisabled();
-    await click(dialogButton('발행'));
+    await click(dialogButton('발행 중'));
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
     expect(screen.getByRole('dialog')).toBeInTheDocument();
 

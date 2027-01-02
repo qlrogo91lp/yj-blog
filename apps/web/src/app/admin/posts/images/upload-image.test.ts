@@ -36,6 +36,9 @@ vi.mock('@clerk/nextjs/server', () => ({
 
 vi.mock('@/db', () => ({
   db: {
+    select: vi.fn(() => ({
+      from: () => ({ where: async () => [{ maxIndex: null }] }),
+    })),
     insert: vi.fn(() => ({
       values: vi.fn(async () => undefined),
     })),
@@ -46,7 +49,7 @@ function buildFormData(): FormData {
   const formData = new FormData();
   formData.append(
     'file',
-    new File(['fake-bytes'], 'thumb.png', { type: 'image/png' })
+    new File(['fake-bytes'], 'photo.png', { type: 'image/png' })
   );
   return formData;
 }
@@ -57,7 +60,7 @@ describe('uploadImage', () => {
   });
 
   it('업로드 시 1년짜리 immutable Cache-Control을 부여한다', async () => {
-    await uploadImage(buildFormData(), 42, 'thumbnail');
+    await uploadImage(buildFormData(), 42);
 
     expect(putObjectArgs).toHaveLength(1);
     expect(putObjectArgs[0].CacheControl).toBe(
@@ -66,21 +69,36 @@ describe('uploadImage', () => {
   });
 
   it('기존 Key·ContentType 동작을 유지한다', async () => {
-    await uploadImage(buildFormData(), 42, 'thumbnail');
+    await uploadImage(buildFormData(), 42);
 
     expect(putObjectArgs[0].Key).toMatch(
-      /^images\/post-42\/thumbnail-\d+-[0-9a-f]{8}\.png$/
+      /^images\/post-42\/image1-\d+-[0-9a-f]{8}\.png$/
     );
     expect(putObjectArgs[0].ContentType).toBe('image/png');
     expect(putObjectArgs[0].Bucket).toBe('test-bucket');
   });
 
+  it.each([
+    ['사진이 아닌 파일', new File(['x'], 'a.html', { type: 'text/html' })],
+    [
+      '10MB를 넘는 파일',
+      new File([new Uint8Array(10 * 1024 * 1024 + 1)], 'a.png', {
+        type: 'image/png',
+      }),
+    ],
+  ])('%s은 올리지 않는다', async (_, file) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    expect(await uploadImage(formData, 42)).toHaveProperty('error');
+    expect(putObjectArgs).toHaveLength(0);
+  });
+
   it('업로드된 공개 URL을 반환한다', async () => {
-    const result = await uploadImage(buildFormData(), 42, 'thumbnail');
+    const result = await uploadImage(buildFormData(), 42);
 
     expect(result.postId).toBe(42);
     expect(result.url).toMatch(
-      /^https:\/\/assets\.example\.com\/images\/post-42\/thumbnail-\d+-[0-9a-f]{8}\.png$/
+      /^https:\/\/assets\.example\.com\/images\/post-42\/image1-\d+-[0-9a-f]{8}\.png$/
     );
   });
 });

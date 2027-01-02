@@ -22,9 +22,6 @@ vi.mock('./_actions/series-selector.action', () => ({
 vi.mock('./_actions/tag-selector.action', () => ({
   TagSelectorAction: () => null,
 }));
-vi.mock('./_actions/thumbnail-upload.action', () => ({
-  ThumbnailUploadAction: () => null,
-}));
 vi.mock('./_actions/title-input.action', () => ({
   TitleInputAction: () => null,
 }));
@@ -40,6 +37,7 @@ vi.mock('./_providers/auto-save.provider', () => ({
 }));
 vi.mock('./_providers/editor.provider', () => ({
   EditorProvider: ({ children }: { children: ReactNode }) => children,
+  useEditorContext: () => ({ editor: null }),
 }));
 vi.mock('./_handlers/leave-guard.handler', () => ({
   LeaveGuardHandler: () => <div data-testid="leave-guard" />,
