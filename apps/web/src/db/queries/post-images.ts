@@ -2,14 +2,24 @@ import { sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { postImages, postTranslations, posts } from '@/db/schema';
 
+/** key의 영문·숫자 조각 사이에 올 수 있는 것: 기호, 인코딩한 글자(%2F, %252F), HTML 엔티티(&amp;, &#37;2F) */
+const separator =
+  '([^A-Za-z0-9]|(%|&#(37|x25);)(25)*[0-9A-Fa-f]{2}|&(amp;)*#?[A-Za-z0-9]+;)+';
+
 /**
- * key의 영문·숫자 조각이 차례대로 있는지 보는 LIKE 패턴. `images/a-1 사진.png` → `%images%a%1%png%`
+ * key의 영문·숫자 조각이 차례대로 이어져 있는지 보는 정규식. `images/a-1 사진.png` → `images…a…1…png`
  *
  * 같은 사진도 본문에는 여러 모양으로 들어간다(%20, %2F, &amp;, `/_next/image?url=…`). 어느 모양이든
- * 영문과 숫자는 그대로이므로, 이 패턴에 걸리지 않으면 쓰지 않는 사진이다. 드물게 쓰지 않는 사진이 걸릴 수는
+ * 영문과 숫자는 그대로이므로, 이 정규식에 걸리지 않으면 쓰지 않는 사진이다. 드물게 쓰지 않는 사진이 걸릴 수는
  * 있지만 그때는 파일이 남을 뿐이다. 영문과 숫자가 하나도 없는 key는 가릴 수 없어 모든 글에 걸린다.
+ *
+ * 조각 사이에 다른 영문이나 숫자가 끼는 것은 받지 않는다. 2026년 8월 전의 key(`images/post-3/image1.png`)는
+ * 조각이 짧아, 받으면 다른 글의 사진 번호와 시각에 흔하게 걸린다.
  */
-const keyPattern = sql`'%' || regexp_replace(${postImages.key}, '[^A-Za-z0-9]+', '%', 'g') || '%'`;
+const keyPattern = sql`regexp_replace(
+  regexp_replace(${postImages.key}, '^[^A-Za-z0-9]+|[^A-Za-z0-9]+$', '', 'g'),
+  '[^A-Za-z0-9]+', ${separator}, 'g'
+)`;
 
 /**
  * 글을 지운다(영어판, 댓글, 사진 기록은 cascade). 다른 글이 쓰는 사진의 기록은 그 글로 옮겨 남기고,
@@ -29,12 +39,12 @@ export async function deletePostKeepingUsedImages(
       select ${postImages.id} as id, ${postImages.key} as key, (
         select ${posts.id} from ${posts}
         where ${posts.id} <> ${postId} and (
-          ${posts.content} like ${keyPattern}
-          or ${posts.thumbnailUrl} like ${keyPattern}
+          ${posts.content} ~ ${keyPattern}
+          or ${posts.thumbnailUrl} ~ ${keyPattern}
           or exists (
             select 1 from ${postTranslations}
             where ${postTranslations.postId} = ${posts.id}
-              and ${postTranslations.content} like ${keyPattern}
+              and ${postTranslations.content} ~ ${keyPattern}
           )
         )
         order by ${posts.id}
