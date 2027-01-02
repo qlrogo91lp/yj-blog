@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '@/db';
 import {
@@ -324,6 +324,27 @@ describe('다른 글이 쓰는 사진', () => {
     expect(await removeUploader(keys)).toEqual(
       keys.filter((key) => key !== keys[500])
     );
+  });
+
+  it('비교하다 DB가 오류를 내면 글, 기록, 파일을 모두 그대로 둔다', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const postId = await addPlainPost('uploader');
+    await addPlainPost('user', { content: img(`${host}/${photoKey}`) });
+    await addImages(postId, [photoKey]);
+
+    await db.execute(
+      sql`alter table post_translations rename content to broken`
+    );
+    const result = await removePost(postId);
+    await db.execute(
+      sql`alter table post_translations rename broken to content`
+    );
+
+    expect(result.success).toBe(false);
+    expect(deleteR2Objects).not.toHaveBeenCalled();
+    expect(await readRecords()).toEqual([{ postId, key: photoKey }]);
+    expect(await db.select().from(posts)).toHaveLength(2);
+    logged.mockRestore();
   });
 
   it('없는 글을 지우려 하면 아무것도 바꾸지 않는다', async () => {
