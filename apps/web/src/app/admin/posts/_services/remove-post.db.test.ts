@@ -1,4 +1,5 @@
-import { beforeEach, expect, it, vi } from 'vitest';
+import { eq } from 'drizzle-orm';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '@/db';
 import {
   comments,
@@ -24,7 +25,7 @@ vi.mock('next/cache', () => ({
   revalidatePath: vi.fn(),
 }));
 
-vi.mock('@/lib/r2', () => ({ deleteR2Objects: vi.fn(async () => undefined) }));
+vi.mock('@/lib/r2', () => ({ deleteR2Objects: vi.fn(async () => []) }));
 
 vi.mock('@/db', async () => {
   const { createTestDb } = await import('@/test/test-db');
@@ -64,6 +65,7 @@ async function addPost(slug: string, tagId: number) {
 }
 
 beforeEach(async () => {
+  vi.mocked(deleteR2Objects).mockClear();
   await db.delete(posts);
   await db.delete(tags);
 });
@@ -96,4 +98,193 @@ it('글을 지우면 두 언어판, 태그 연결, 댓글, 사진이 함께 지�
   expect(await db.select().from(postTranslationTags)).toHaveLength(1);
   // 태그 자체는 남는다
   expect(await db.select().from(tags)).toHaveLength(1);
+});
+
+describe('다른 글이 쓰는 사진', () => {
+  const host = 'https://assets.example.com';
+  const photoKey = 'images/post-1/image1-1767312000000-ab12cd34.png';
+  const img = (src: string) => `<p><img src="${src}" alt=""></p>`;
+
+  type PostFields = Partial<typeof posts.$inferInsert>;
+
+  async function addPlainPost(slug: string, fields: PostFields = {}) {
+    const [post] = await db
+      .insert(posts)
+      .values({ title: slug, slug, ...fields })
+      .returning({ id: posts.id });
+    return post.id;
+  }
+
+  const addImages = (postId: number, keys: string[]) =>
+    db
+      .insert(postImages)
+      .values(
+        keys.map((key, index) => ({ postId, key, type: 'content', index }))
+      );
+
+  /** 사진을 올린 글을 만들고 지운다. 지운 파일의 key를 돌려준다 */
+  async function removeUploader(keys = [photoKey]) {
+    const postId = await addPlainPost('uploader', {
+      content: keys.map((key) => img(`${host}/${key}`)).join(''),
+    });
+    await addImages(postId, keys);
+    expect(await removePost(postId)).toEqual({ success: true });
+    expect(deleteR2Objects).toHaveBeenCalledOnce();
+    return vi.mocked(deleteR2Objects).mock.calls[0][0];
+  }
+
+  const readRecords = () =>
+    db
+      .select({ postId: postImages.postId, key: postImages.key })
+      .from(postImages)
+      .orderBy(postImages.id);
+
+  it.each<[string, PostFields]>([
+    [
+      '공개 글 본문',
+      { content: img(`${host}/${photoKey}`), status: 'published' },
+    ],
+    ['초안 본문', { content: img(`${host}/${photoKey}`), status: 'draft' }],
+    ['마크다운 본문', { content: `![](${host}/${photoKey})` }],
+    ['대표 사진', { thumbnailUrl: `${host}/${photoKey}` }],
+  ])('%s에서 쓰면 파일을 남기고 기록을 그 글로 옮긴다', async (_, fields) => {
+    const userId = await addPlainPost('user', fields);
+
+    expect(await removeUploader()).toEqual([]);
+
+    expect(await readRecords()).toEqual([{ postId: userId, key: photoKey }]);
+  });
+
+  it.each(['draft', 'published'] as const)(
+    '영어판(%s)에서만 써도 파일을 남기고 기록을 그 글로 옮긴다',
+    async (status) => {
+      const userId = await addPlainPost('user');
+      await db.insert(postTranslations).values({
+        postId: userId,
+        locale: 'en',
+        title: 'User',
+        content: img(`${host}/${photoKey}`),
+        status,
+      });
+
+      expect(await removeUploader()).toEqual([]);
+
+      expect(await readRecords()).toEqual([{ postId: userId, key: photoKey }]);
+    }
+  );
+
+  // 옛 사진은 올린 파일 이름이 key에 그대로 들어 있다
+  const oldKey = 'images/1767312000000-세이코 (1)_50%&앞.png';
+  const url = `${host}/${oldKey}`;
+  it.each([
+    ['그대로', url],
+    ['encodeURI', encodeURI(url)],
+    [
+      '조각마다 encodeURIComponent',
+      `${host}/images/${encodeURIComponent(oldKey.slice(7))}`,
+    ],
+    [
+      '소문자 인코딩',
+      encodeURI(url).replace(/%[0-9A-F]{2}/g, (c) => c.toLowerCase()),
+    ],
+    ['HTML 엔티티', url.replace('&', '&amp;')],
+    [
+      '크기 변환 주소',
+      `/_next/image?url=${encodeURIComponent(url)}&amp;w=828&amp;q=75`,
+    ],
+    [
+      '두 번 인코딩한 크기 변환 주소',
+      `/_next/image?url=${encodeURIComponent(encodeURI(url))}&w=828&q=75`,
+    ],
+    [
+      'Cloudflare 변환 주소',
+      `${host}/cdn-cgi/image/width=800/${encodeURI(oldKey)}`,
+    ],
+    [
+      '다른 도메인과 쿼리',
+      `https://old.example.com/${encodeURI(oldKey)}?v=2#a`,
+    ],
+  ])('주소 모양이 달라도(%s) 쓰는 사진으로 본다', async (_, src) => {
+    await addPlainPost('user', { content: img(src) });
+
+    expect(await removeUploader([oldKey])).toEqual([]);
+  });
+
+  it('영문과 숫자가 없어 가릴 수 없는 사진은 남긴다', async () => {
+    await addPlainPost('user', { content: '<p>사진 없음</p>' });
+
+    expect(await removeUploader(['사진/세이코'])).toEqual([]);
+  });
+
+  it('함께 쓰지 않는 사진만 지운다. 이름이 비슷해도 다른 사진이면 지운다', async () => {
+    const similar = 'images/post-1/image1-1767312000000-ab12cd35.png';
+    const userId = await addPlainPost('user', {
+      content: img(`${host}/${photoKey}`),
+    });
+    await addImages(userId, ['images/post-2/own.png']);
+
+    expect(await removeUploader([similar, photoKey])).toEqual([similar]);
+
+    expect(await readRecords()).toEqual([
+      { postId: userId, key: 'images/post-2/own.png' },
+      { postId: userId, key: photoKey },
+    ]);
+  });
+
+  it('그 글의 영어판에서만 쓰던 사진은 지운다', async () => {
+    await addPlainPost('other', { content: '<p>images png</p>' });
+    const postId = await addPlainPost('removed');
+    await db.insert(postTranslations).values({
+      postId,
+      locale: 'en',
+      title: 'Removed',
+      content: img(`${host}/${photoKey}`),
+    });
+    await addImages(postId, [photoKey]);
+
+    await removePost(postId);
+
+    expect(deleteR2Objects).toHaveBeenCalledExactlyOnceWith([photoKey]);
+  });
+
+  it('여러 글이 쓰면 가장 먼저 쓴 글로 옮기고, 마지막 글을 지울 때 파일을 지운다', async () => {
+    const content = img(`${host}/${photoKey}`);
+    const firstId = await addPlainPost('first', { content });
+    const lastId = await addPlainPost('last', { content });
+
+    expect(await removeUploader()).toEqual([]);
+    expect(await readRecords()).toEqual([{ postId: firstId, key: photoKey }]);
+
+    await removePost(firstId);
+    expect(deleteR2Objects).toHaveBeenLastCalledWith([]);
+    expect(await readRecords()).toEqual([{ postId: lastId, key: photoKey }]);
+
+    await removePost(lastId);
+    expect(deleteR2Objects).toHaveBeenLastCalledWith([photoKey]);
+    expect(await readRecords()).toEqual([]);
+  });
+
+  it('사진이 1000장을 넘어도 쓰지 않는 사진을 모두 지운다', async () => {
+    const keys = Array.from(
+      { length: 1002 },
+      (_, i) => `images/post-1/image${i}-1767312000000-${i + 10_000_000}.png`
+    );
+    await addPlainPost('user', { content: img(`${host}/${keys[500]}`) });
+
+    expect(await removeUploader(keys)).toEqual(
+      keys.filter((key) => key !== keys[500])
+    );
+  });
+
+  it('없는 글을 지우려 하면 아무것도 바꾸지 않는다', async () => {
+    const userId = await addPlainPost('user');
+    await addImages(userId, [photoKey]);
+
+    expect((await removePost(userId + 1)).success).toBe(false);
+
+    expect(await readRecords()).toEqual([{ postId: userId, key: photoKey }]);
+    expect(
+      await db.select({ id: posts.id }).from(posts).where(eq(posts.id, userId))
+    ).toHaveLength(1);
+  });
 });

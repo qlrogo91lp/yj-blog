@@ -202,13 +202,6 @@ export const getAllPostsForAdmin = unstable_cache(
 );
 
 /**
- * 글 삭제 (물리 삭제, 댓글 cascade)
- */
-export async function deletePostById(id: number) {
-  return db.delete(posts).where(eq(posts.id, id)).returning({ id: posts.id });
-}
-
-/**
  * 글의 발행 상태만 변경한다.
  *
  * publishedAt은 처음 발행할 때(null → published)만 채우고, 그 외에는 건드리지
