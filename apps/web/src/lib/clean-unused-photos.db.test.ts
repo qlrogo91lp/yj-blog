@@ -1,6 +1,6 @@
 import { revalidateTag } from 'next/cache';
 import { after } from 'next/server';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { editPostStatus } from '@/app/admin/posts/_services/edit-post-status';
 import { editTranslationStatus } from '@/app/admin/posts/_services/edit-translation-status';
@@ -10,6 +10,7 @@ import { db } from '@/db';
 import * as imageQueries from '@/db/queries/post-images';
 import { postImages, postTranslations, posts } from '@/db/schema';
 import { deleteR2Objects } from '@/lib/r2';
+import { keysByAge, photoUses } from '@/test/photo-uses';
 
 vi.mock('@clerk/nextjs/server', () => ({
   auth: vi.fn(async () => ({ userId: 'user_test' })),
@@ -248,13 +249,6 @@ describe('지우는 사진', () => {
           content: img(used),
         }),
     ],
-    [
-      '크기 변환 주소',
-      () =>
-        addPost('b', {
-          content: `<img src="/_next/image?url=${encodeURIComponent(`${host}/${used}`)}&amp;w=828">`,
-        }),
-    ],
   ])('%s에서 쓰는 사진은 남긴다', async (_, use) => {
     await addImage(postId, used);
     await use();
@@ -263,6 +257,56 @@ describe('지우는 사진', () => {
 
     expect(deletedKeys()).toEqual([unused]);
     expect(await readKeys()).toEqual([used]);
+  });
+
+  it.each(photoUses)(
+    '글에 저장되는 모양(%s)이면 언제 올린 사진이든 남긴다',
+    async (_, toUse) => {
+      const keys = Object.values(keysByAge);
+      for (const key of keys) {
+        await addImage(postId, key);
+        await addPost(key, await toUse(key));
+      }
+
+      await clean();
+
+      expect(deletedKeys()).toEqual([unused]);
+      expect(await readKeys()).toEqual(keys);
+    }
+  );
+
+  it.each(photoUses)(
+    '올린 글이 쓰는 사진도 저장되는 모양(%s)과 관계없이 남긴다',
+    async (_, toUse) => {
+      const keys = Object.values(keysByAge);
+      for (const key of keys) {
+        await addImage(await addPost(key, await toUse(key)), key);
+      }
+
+      await clean();
+
+      expect(deletedKeys()).toEqual([unused]);
+    }
+  );
+
+  it('시각이 없는 옛 사진도 안 쓰면 지운다. 다른 사진의 번호나 시각에 걸리지 않는다', async () => {
+    const old = ['images/post-3/image1.jpg', 'images/post-3/thumbnail.jpg'];
+    for (const key of old) await addImage(postId, key);
+    await addPost('b', {
+      content: [
+        'images/post-3/image10.jpg',
+        'images/post-13/image1.jpg',
+        'images/post-4/image3-1786300000000.jpg',
+        'images/post-6/image1-1767312000003-3b12cd34.jpg',
+      ]
+        .map(img)
+        .join(''),
+      thumbnailUrl: `${host}/images/post-13/thumbnail.jpg`,
+    });
+
+    await clean();
+
+    expect(deletedKeys()).toEqual([unused, ...old]);
   });
 
   it('다른 글에 올린 사진도 안 쓰면 지운다', async () => {
@@ -374,6 +418,32 @@ describe('지우는 차례와 실패', () => {
     expect(events).toEqual(['cache', 'cache']);
     expect(console.error).toHaveBeenCalled();
   });
+
+  it.each(['찾을 때', '지우기 직전에 확인할 때'])(
+    '%s DB가 오류를 내면 하나도 지우지 않는다',
+    async (when) => {
+      await addImage(postId, used);
+      await addPost('b', { content: img(used) });
+      const rename = (from: string, to: string) =>
+        db.execute(
+          sql.raw(`alter table post_translations rename ${from} to ${to}`)
+        );
+      const breakDb = () => rename('content', 'broken');
+      await save({ isManual: true });
+
+      if (when === '찾을 때') {
+        await breakDb();
+        await runAfter();
+      } else {
+        await runAfter(breakDb);
+      }
+      await rename('broken', 'content');
+
+      expect(deletedKeys()).toEqual([]);
+      expect(await readKeys()).toEqual([unused, used]);
+      expect(console.error).toHaveBeenCalledOnce();
+    }
+  );
 
   it('지우기 직전의 확인이 실패하면 지우지 않는다', async () => {
     await save({ isManual: true });
