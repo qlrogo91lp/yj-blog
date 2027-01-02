@@ -15,7 +15,6 @@ export const metadata = buildAppMetadata({
 
 /**
  * App Store 지원 주소로도 쓰는 간단한 소개 페이지.
- * 출시 전이라 다운로드 버튼이 없고 앱 목록(`apps-data.ts`)에도 넣지 않았다.
  */
 export default function HanjanPage() {
   return (

@@ -1,4 +1,5 @@
 import { golfCounterMeta } from '../golf-counter/_utils/golf-counter-content';
+import { hanjanMeta, hanjanScreens } from '../hanjan/_utils/hanjan-content';
 import {
   haruchiFitMeta,
   haruchiFitScreens,
@@ -96,6 +97,23 @@ export const apps: App[] = [
     longDescription:
       '테니스 경기 중 점수를 빠르고 편리하게 카운트할 수 있는 iOS 앱입니다. 게임·세트·매치 단위로 점수를 자동 관리합니다.',
     links: [],
+  },
+  {
+    slug: hanjanMeta.slug,
+    name: hanjanMeta.name,
+    description: '마신 잔과 나의 한도를 살펴보는 기록 앱',
+    iconSrc: hanjanMeta.iconSrc,
+    cover: {
+      kind: 'devices',
+      className: 'bg-hanjan-bg',
+      phone: { ...hanjanScreens.home, alt: '한잔 홈 화면' },
+      watch: { ...hanjanScreens.watch, alt: '한잔 워치 화면' },
+    },
+    platforms: ['ios', 'watch'],
+    tags: ['기록', '건강'],
+    longDescription:
+      '마신 잔을 기록하고 나의 한도를 살펴보는 앱입니다. 아이폰과 애플워치에서 기록하고, 지난 기록을 차분히 돌아봅니다.',
+    links: [{ label: 'App Store', url: hanjanMeta.appStoreUrl }],
   },
   {
     slug: 'character-counter',
