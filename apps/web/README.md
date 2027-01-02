@@ -130,7 +130,7 @@ curl -X PATCH https://yjlogs.com/api/bot/posts/42/translations/en \
 - JPEG, PNG, WebP, GIF, AVIF만 받는다. 형식은 파일 내용으로 확인한다. SVG는 받지 않는다.
 - 사진은 4MB, 요청 전체는 4.5MB까지다. Vercel이 4.5MB를 넘는 요청을 먼저 막으면 JSON 대신 `413 FUNCTION_PAYLOAD_TOO_LARGE`가 온다. 상태 코드 413으로 판단한다.
 - 초안을 만들고 → 사진을 올리고 → 받은 `url`을 본문이나 `thumbnailUrl`에 넣어 고친다. 사진을 올려도 `version`은 바뀌지 않는다.
-- 본문이나 썸네일에서 뺀 사진은 저장해도 지워지지 않는다. 글을 삭제하면 그 글에 올린 사진이 모두 지워진다.
+- 본문이나 썸네일에서 뺀 사진은 저장해도 지워지지 않는다. 글을 삭제하면 그 글에 올린 사진 가운데 다른 글이 쓰지 않는 것만 지워진다.
 
 ### 본문에 남는 것
 

@@ -1,12 +1,15 @@
 import type { ComponentProps } from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
-import { expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { toast } from 'sonner';
+import { describe, expect, it, vi } from 'vitest';
 import { removePost } from '../_services/remove-post';
 import { PostActionsCellAction } from './post-actions-cell.action';
 
 vi.mock('../_services/remove-post', () => ({
   removePost: vi.fn(async () => ({ success: true })),
 }));
+
+vi.mock('sonner', () => ({ toast: { error: vi.fn(), warning: vi.fn() } }));
 
 vi.mock('next/link', () => ({
   default: ({
@@ -68,7 +71,7 @@ it('영어판이 있으면 연필에서 언어판을 고르고, 발행 중이면
 it.each([
   [
     'draft',
-    /한국어판과 영어판을 모두 삭제할까요\? .*사진과 댓글도/,
+    /한국어판과 영어판을 모두 삭제할까요\? .*이 글에서만 쓴 사진과 댓글도/,
     '모두 삭제',
   ],
   [null, /을\(를\) 삭제하시겠습니까\? .*관련 댓글도/, '삭제'],
@@ -83,3 +86,48 @@ it.each([
     expect(removePost).toHaveBeenCalledWith(1);
   }
 );
+
+describe('글을 지운 결과', () => {
+  const remove = () => {
+    view(null);
+    fireEvent.click(screen.getByRole('button', { name: '삭제' }));
+    fireEvent.click(screen.getByRole('button', { name: '삭제' }));
+  };
+
+  it('사진 파일이 남았으면 창을 닫고 알린다', async () => {
+    vi.mocked(removePost).mockResolvedValueOnce({
+      success: true,
+      warning: '사진이 남았습니다',
+    });
+    remove();
+
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    );
+    expect(toast.warning).toHaveBeenCalledWith(
+      '사진이 남았습니다',
+      expect.anything()
+    );
+  });
+
+  it.each([
+    [
+      '지우지 못하면',
+      async () => ({ success: false as const, error: '삭제에 실패했습니다' }),
+      '삭제에 실패했습니다',
+    ],
+    [
+      '응답이 끊기면',
+      async () => {
+        throw new TypeError('Failed');
+      },
+      '응답을 받지 못했습니다. 지워졌을 수 있으니 새로 고침해 확인해 주세요',
+    ],
+  ])('%s 창을 그대로 두고 알린다', async (_, answer, message) => {
+    vi.mocked(removePost).mockImplementationOnce(answer);
+    remove();
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(message));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+});

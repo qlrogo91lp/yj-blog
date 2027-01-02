@@ -17,12 +17,17 @@ const files = vi.hoisted(() => {
 vi.mock('@aws-sdk/client-s3', () => {
   class PutObjectCommand {
     constructor(private input: { Key: string }) {}
-    run = () => files.add(this.input.Key);
+    run = () => {
+      files.add(this.input.Key);
+      return {};
+    };
   }
   class DeleteObjectsCommand {
     constructor(private input: { Delete: { Objects: { Key: string }[] } }) {}
-    run = () =>
+    run = () => {
       this.input.Delete.Objects.forEach(({ Key }) => files.delete(Key));
+      return {};
+    };
   }
   class S3Client {
     send = async (command: PutObjectCommand | DeleteObjectsCommand) =>
@@ -186,4 +191,20 @@ it('글을 지우면 전에 뺀 사진까지 지우고 다른 글의 사진은 �
   expect([...files]).toEqual([other.key]);
   expect(await readRecords(postId)).toEqual([]);
   expect(await readRecords(other.postId)).toEqual([other.key]);
+});
+
+it('올린 글을 지워도 다른 글이 쓰는 사진은 남고, 그 글까지 지우면 지워진다', async () => {
+  const uploaderId = await addDraft('uploader');
+  const shared = await upload(uploaderId);
+  const own = await upload(uploaderId);
+  await save(uploaderId, img(shared.url) + img(own.url));
+  const userId = await addDraft('user');
+  await save(userId, emptied, { thumbnailUrl: shared.url });
+
+  expect(await removePost(uploaderId)).toEqual({ success: true });
+  expect([...files]).toEqual([shared.key]);
+  expect(await readRecords(userId)).toEqual([shared.key]);
+
+  expect(await removePost(userId)).toEqual({ success: true });
+  expect(files.size).toBe(0);
 });

@@ -1,6 +1,7 @@
 'use client';
 
 import { useTransition } from 'react';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -31,10 +32,17 @@ export function DeletePostDialogAction({
 
   const handleDelete = () => {
     startTransition(async () => {
-      const result = await removePost(postId);
-      if (result.success) {
-        onOpenChange(false);
+      const result = await removePost(postId).catch(() => ({
+        success: false as const,
+        error:
+          '응답을 받지 못했습니다. 지워졌을 수 있으니 새로 고침해 확인해 주세요',
+      }));
+      if (!result.success) {
+        toast.error(result.error);
+        return;
       }
+      if (result.warning) toast.warning(result.warning, { duration: 10_000 });
+      onOpenChange(false);
     });
   };
 
@@ -47,8 +55,8 @@ export function DeletePostDialogAction({
             {hasEnglish ? (
               <>
                 &ldquo;{postTitle || '(제목 없음)'}&rdquo;의 한국어판과 영어판을
-                모두 삭제할까요? 되돌릴 수 없으며, 사진과 댓글도 함께
-                삭제됩니다.
+                모두 삭제할까요? 되돌릴 수 없으며, 이 글에서만 쓴 사진과 댓글도
+                함께 삭제됩니다.
               </>
             ) : (
               <>

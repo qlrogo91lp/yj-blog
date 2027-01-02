@@ -64,8 +64,7 @@ export async function POST(request: NextRequest, { params }: Props) {
         contentType,
       });
       // 기록하지 못한 파일은 아무도 지우지 못하므로 R2에 남기지 않는다
-      const removeUploaded = () =>
-        deleteR2Objects([key]).catch(() => undefined);
+      const removeUploaded = () => deleteR2Objects([key]);
       const isRecorded = await insertDraftImage({
         postId,
         key,
