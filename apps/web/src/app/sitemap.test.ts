@@ -11,7 +11,7 @@ vi.mock('@/db/queries/series', () => ({
 }));
 
 describe('sitemap', () => {
-  it('앱 소개페이지 네 개가 들어 있다', async () => {
+  it('앱 소개페이지가 들어 있다', async () => {
     const paths = (await sitemap()).map(({ url }) => new URL(url).pathname);
     expect(paths).toEqual(
       expect.arrayContaining([
@@ -23,8 +23,9 @@ describe('sitemap', () => {
     );
   });
 
-  it('출시 전인 한잔은 넣지 않는다', async () => {
+  it('출시한 한잔은 소개페이지만 넣고 처리방침은 넣지 않는다', async () => {
     const paths = (await sitemap()).map(({ url }) => new URL(url).pathname);
-    expect(paths).not.toContain('/apps/hanjan');
+    expect(paths).toContain('/apps/hanjan');
+    expect(paths).not.toContain('/apps/hanjan/privacy');
   });
 });
