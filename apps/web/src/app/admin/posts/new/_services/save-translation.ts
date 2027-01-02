@@ -12,6 +12,7 @@ import {
 } from '@/db/queries/post-with-tags';
 import { postTranslations } from '@/db/schema';
 import { isAdmin } from '@/lib/admin-auth';
+import { revalidateShownPost } from '@/lib/clean-unused-photos';
 import { getContentKey } from '@/lib/content-key';
 import { findConstraint } from '@/lib/db-error';
 import { revalidatePostCaches } from '@/lib/revalidate-posts';
@@ -34,6 +35,8 @@ type SaveTranslationInput = {
   seen: string[];
   /** save는 DB의 지금 발행 상태를 유지하고, publish만 공개한다 */
   intent: 'save' | 'publish';
+  /** 직접 누른 저장인지. savePost와 같다 */
+  isManual?: boolean;
 };
 
 type SaveTranslationResult =
@@ -53,7 +56,7 @@ type SaveTranslationResult =
     };
 
 /**
- * 영어판을 저장한다. 한국어판과 사진은 건드리지 않는다.
+ * 영어판을 저장한다. 한국어판은 건드리지 않는다. 안 쓰는 사진은 savePost와 같은 때 지운다.
  *
  * 화면이 모르는 내용이 저장돼 있으면 덮어쓰지 않고 그 내용을 돌려준다. Writer가 API로 고쳤거나
  * 다른 탭에서 저장한 경우다. 발행 상태만 바뀌면 버전은 달라도 내용이 같으므로 저장한다.
@@ -70,7 +73,7 @@ export async function saveTranslation(
     return { success: false, error: parsed.error.issues[0].message };
   }
 
-  const { postId, tagIds, isSaved, seen, intent } = input;
+  const { postId, tagIds, isSaved, seen, intent, isManual } = input;
   const { title, content, excerpt, metaTitle } = parsed.data;
   const values = {
     title,
@@ -133,7 +136,11 @@ export async function saveTranslation(
       // 읽은 뒤 바뀌었거나 새로 생겼다. 다시 읽어 아는 내용인지부터 확인한다
       if (!saved) continue;
 
-      revalidatePostCaches();
+      if (status === 'published' && (intent === 'publish' || isManual)) {
+        revalidateShownPost();
+      } else {
+        revalidatePostCaches();
+      }
       return {
         success: true,
         postId,

@@ -15,7 +15,7 @@ export function DraftAction() {
 
   // 지금 발행 상태를 유지한 채 저장한다 — 저장이 발행이나 발행 취소로 동작하지 않도록.
   const handleClick = async () => {
-    const result = await submitPost('save');
+    const result = await submitPost('save', { isManual: true });
     if (!result.success) {
       reportSaveFailure(result);
       return;

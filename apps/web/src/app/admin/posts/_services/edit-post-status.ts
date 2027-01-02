@@ -2,10 +2,8 @@
 
 import { updatePostStatus } from '@/db/queries/posts';
 import { isAdmin } from '@/lib/admin-auth';
-import {
-  revalidateHiddenPost,
-  revalidatePostCaches,
-} from '@/lib/revalidate-posts';
+import { revalidateShownPost } from '@/lib/clean-unused-photos';
+import { revalidateHiddenPost } from '@/lib/revalidate-posts';
 
 type Result = { success: true } | { success: false; error: string };
 
@@ -29,7 +27,7 @@ export async function editPostStatus(
     }
 
     if (status === 'draft') revalidateHiddenPost();
-    else revalidatePostCaches();
+    else revalidateShownPost();
     return { success: true };
   } catch {
     return { success: false, error: '상태 변경에 실패했습니다' };

@@ -1,7 +1,7 @@
-import { revalidateTag } from 'next/cache';
-import { after } from 'next/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { updatePostStatus } from '@/db/queries/posts';
+import { revalidateShownPost } from '@/lib/clean-unused-photos';
+import { revalidateHiddenPost } from '@/lib/revalidate-posts';
 import { editPostStatus } from './edit-post-status';
 
 const authState = vi.hoisted(() => ({ userId: 'user_test' as string | null }));
@@ -10,11 +10,8 @@ vi.mock('@clerk/nextjs/server', () => ({
   auth: vi.fn(async () => ({ userId: authState.userId })),
 }));
 
-vi.mock('next/server', () => ({ after: vi.fn() }));
-vi.mock('next/cache', () => ({
-  revalidateTag: vi.fn(),
-  revalidatePath: vi.fn(),
-}));
+vi.mock('@/lib/clean-unused-photos', () => ({ revalidateShownPost: vi.fn() }));
+vi.mock('@/lib/revalidate-posts', () => ({ revalidateHiddenPost: vi.fn() }));
 
 vi.mock('@/db/queries/posts', () => ({
   updatePostStatus: vi.fn(async () => [{ id: 1 }]),
@@ -23,7 +20,7 @@ vi.mock('@/db/queries/posts', () => ({
 describe('editPostStatus', () => {
   beforeEach(() => {
     authState.userId = 'user_test';
-    vi.mocked(updatePostStatus).mockClear();
+    vi.clearAllMocks();
     vi.mocked(updatePostStatus).mockResolvedValue([{ id: 1 }]);
   });
 
@@ -50,21 +47,14 @@ describe('editPostStatus', () => {
     expect(updatePostStatus).toHaveBeenCalledWith(7, 'draft');
   });
 
-  it('공개 목록이 옛 내용을 한 번 더 보여 주지 않도록 캐시를 바로 만료시킨다', async () => {
+  it('공개할 때만 안 쓰는 사진을 지우고, 내릴 때는 캐시만 비운다', async () => {
     await editPostStatus(7, 'draft');
+    expect(revalidateHiddenPost).toHaveBeenCalledOnce();
+    expect(revalidateShownPost).not.toHaveBeenCalled();
 
-    for (const tag of ['posts', 'series', 'tags']) {
-      expect(revalidateTag).toHaveBeenCalledWith(tag, { expire: 0 });
-    }
-  });
-
-  it('내릴 때만 나중에 캐시를 한 번 더 비운다', async () => {
-    vi.mocked(after).mockClear();
     await editPostStatus(7, 'published');
-    expect(after).not.toHaveBeenCalled();
-
-    await editPostStatus(7, 'draft');
-    expect(after).toHaveBeenCalledOnce();
+    expect(revalidateHiddenPost).toHaveBeenCalledOnce();
+    expect(revalidateShownPost).toHaveBeenCalledOnce();
   });
 
   it('정의되지 않은 상태값이면 실패한다', async () => {

@@ -16,21 +16,24 @@ export function revalidatePostCaches(): void {
   revalidatePath('/admin/posts');
 }
 
-/** 내린 글을 한 번 더 만료시키기까지 기다리는 시간. 공개 화면을 처음 만드는 시간보다 넉넉히 길게 둔다 */
-const hiddenPostRecheckMs = 5_000;
+/** 캐시를 한 번 더 만료시키기까지 기다리는 시간. 공개 화면을 처음 만드는 시간보다 넉넉히 길게 둔다 */
+const recheckMs = 5_000;
 
 /**
- * 글이나 영어판을 내리거나 지운 뒤 부른다.
+ * 잠시 기다렸다가 글 캐시를 한 번 더 만료시킨다. 응답을 보낸 뒤 after()에서 부른다.
  *
- * 캐시는 읽기 시작한 때가 아니라 저장한 때로 새것인지 가린다. 내리기 전에 읽기 시작한 방문이
- * 내린 뒤에 저장되면 내린 글이 다음 저장 때까지 계속 열리므로, 응답을 보낸 뒤 한 번 더 만료시킨다.
+ * 캐시는 읽기 시작한 때가 아니라 저장한 때로 새것인지 가린다. 글을 바꾸기 전에 읽기 시작한 방문이
+ * 바꾼 뒤에 저장되면 옛 화면이 다음 저장 때까지 계속 보인다.
  */
+export async function revalidatePostCachesAgain(): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, recheckMs));
+  revalidatePostCaches();
+}
+
+/** 글이나 영어판을 내리거나 지운 뒤 부른다. 내린 글이 계속 열리지 않게 한 번 더 만료시킨다. */
 export function revalidateHiddenPost(): void {
   revalidatePostCaches();
-  after(async () => {
-    await new Promise((resolve) => setTimeout(resolve, hiddenPostRecheckMs));
-    revalidatePostCaches();
-  });
+  after(revalidatePostCachesAgain);
 }
 
 /**

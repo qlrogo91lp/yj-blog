@@ -144,7 +144,11 @@ type Action = {
   startPhotos: (ids: string[]) => void;
   setPhotoIds: (ids: string[]) => void;
   /** save는 지금 발행 상태를 유지한 채 저장하고, publish는 공개한다 */
-  submitPost: (intent: 'save' | 'publish') => Promise<SubmitResult>;
+  /** isManual은 직접 누른 저장. 공개된 글이면 서버가 안 쓰는 사진을 지우므로 자동 저장에는 주지 않는다 */
+  submitPost: (
+    intent: 'save' | 'publish',
+    options?: { isManual: boolean }
+  ) => Promise<SubmitResult>;
   /** 어느 글을 남길지 고르는 창을 열고 닫는다. 닫아도 두 글은 그대로다 */
   openConflict: () => void;
   closeConflict: () => void;
@@ -379,7 +383,7 @@ export const useNewPostStore = create<State & Action>((set, get) => ({
     ids.forEach((id) => get().patchPhoto(id, { status: 'waiting' }));
   },
   setPhotoIds: (photoIds) => set({ photoIds }),
-  submitPost: async (intent) => {
+  submitPost: async (intent, { isManual } = { isManual: false }) => {
     // 이미 저장이 진행 중이면 새 요청을 받지 않는다 — 자동저장과 수동 저장/발행이
     // 동시에 서버로 나가 발행 글이 임시저장으로 되돌아가는 레이스를 막는 단일 관문.
     if (get().saveStatus === 'saving') {
@@ -438,7 +442,7 @@ export const useNewPostStore = create<State & Action>((set, get) => ({
             state,
             // 비워 둔 slug에 자동으로 만든 값은 거절되면 버리므로, 다시 연 글에 옮기지 않는다
             isSlugKept ? content : { ...content, slug },
-            () => send(state, { ...content, slug }, intent)
+            () => send(state, { ...content, slug }, intent, isManual)
           );
 
           // 답을 기다리는 사이 다른 글을 열었다. 이 답을 반영하면 새로 연 글이 앞 글의 번호로
@@ -542,7 +546,7 @@ export const useNewPostStore = create<State & Action>((set, get) => ({
           }
         : s.english,
     }));
-    return get().submitPost('save');
+    return get().submitPost('save', { isManual: true });
   },
   revertToDraft: () =>
     manageEnglish(async (postId) => {
@@ -630,7 +634,8 @@ async function manageEnglish(
 type SendPost = (
   state: State,
   content: PostContent & Pick<State, 'slug'>,
-  intent: 'save' | 'publish'
+  intent: 'save' | 'publish',
+  isManual: boolean
 ) => Promise<SaveResult>;
 
 /**
@@ -642,12 +647,12 @@ type SendPost = (
 async function loadSender(locale: PostLocale): Promise<SendPost> {
   if (locale === 'ko') {
     const { savePost } = await import('./_services/save-post');
-    return ({ postId }, content, intent) =>
-      savePost({ ...content, postId, intent });
+    return ({ postId }, content, intent, isManual) =>
+      savePost({ ...content, postId, intent, isManual });
   }
 
   const { saveTranslation } = await import('./_services/save-translation');
-  return async ({ postId, english }, content, intent) => {
+  return async ({ postId, english }, content, intent, isManual) => {
     if (postId === null || !english) throw new Error('영어판이 아닙니다');
     const { title, content: body, excerpt, metaTitle, tagIds } = content;
     const values = { title, content: body, excerpt, metaTitle, tagIds };
@@ -658,6 +663,7 @@ async function loadSender(locale: PostLocale): Promise<SendPost> {
         isSaved: english.isSaved,
         seen: english.seen,
         intent,
+        isManual,
       });
     } catch (error) {
       // 저장됐을 수도 있다. 다음 저장이 이 내용을 다른 곳에서 바뀐 것으로 보지 않게 한다

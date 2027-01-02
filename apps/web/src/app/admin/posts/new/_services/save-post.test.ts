@@ -12,6 +12,7 @@ vi.mock('@clerk/nextjs/server', () => ({
   auth: vi.fn(async () => ({ userId: 'user_test' })),
 }));
 
+vi.mock('next/server', () => ({ after: vi.fn() }));
 vi.mock('next/cache', () => ({
   revalidateTag: vi.fn(),
   revalidatePath: vi.fn(),

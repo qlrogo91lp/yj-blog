@@ -99,6 +99,7 @@ describe('영어판 저장', () => {
         isSaved: true,
         seen: ['v1'],
         intent: 'save',
+        isManual: false,
       },
     ]);
     expect(selectIsDirty(store())).toBe(false);
