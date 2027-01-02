@@ -60,7 +60,7 @@ async function upload(postId: number | null) {
   formData.append('file', new File(['photo'], 'a.png', { type: 'image/png' }));
   const result = await uploadImage(formData, postId);
   if (result.error !== undefined) throw new Error(result.error);
-  // 올린 지 오래된 사진도 저장할 때 지우지 않는지 본다
+  // 올린 지 오래된 사진도 자동 저장할 때 지우지 않는지 본다
   await db.update(postImages).set({ createdAt: new Date('2026-01-01') });
   return { ...result, key: new URL(result.url).pathname.slice(1) };
 }
@@ -106,7 +106,8 @@ beforeEach(async () => {
   await db.delete(posts);
 });
 
-describe.each(['새 글', '초안', '공개 글'])('%s을 저장할 때', (kind) => {
+// 발행하거나 공개된 글을 직접 저장할 때는 clean-unused-photos.db.test.ts에서 본다
+describe.each(['새 글', '초안', '공개 글'])('%s을 자동 저장할 때', (kind) => {
   /** 사진 한 장을 올린 글. 새 글은 한 번도 저장하지 않았고, 나머지는 사진을 넣어 저장했다 */
   async function addPostWithPhoto() {
     const photo = await upload(null);
@@ -151,15 +152,6 @@ describe.each(['새 글', '초안', '공개 글'])('%s을 저장할 때', (kind)
 
     expect([...files]).toEqual([key, thumbnail.key]);
     expect(await readRecords(postId)).toEqual([key, thumbnail.key]);
-  });
-
-  it('사진을 빼고 발행해도 파일과 기록이 남는다', async () => {
-    const { postId, key } = await addPostWithPhoto();
-
-    await save(postId, emptied, { intent: 'publish' });
-
-    expect([...files]).toEqual([key]);
-    expect(await readRecords(postId)).toEqual([key]);
   });
 });
 

@@ -197,6 +197,7 @@ describe('다른 곳에서 바뀐 영어판', () => {
     expect(saveTranslation).toHaveBeenLastCalledWith(
       expect.objectContaining({
         title: 'Mine',
+        isManual: true,
         seen: expect.arrayContaining(writerDraft.seen),
       })
     );

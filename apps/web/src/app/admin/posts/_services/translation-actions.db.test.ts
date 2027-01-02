@@ -7,6 +7,7 @@ import { selectEnglishVersion } from '@/db/queries/post-translations';
 import { comments, postImages, postTranslations, posts } from '@/db/schema';
 import { getContentKey } from '@/lib/content-key';
 import { deleteR2Objects } from '@/lib/r2';
+import { revalidatePostCachesAgain } from '@/lib/revalidate-posts';
 import { editTranslationStatus } from './edit-translation-status';
 import { removeTranslation } from './remove-translation';
 
@@ -63,13 +64,12 @@ it('영어판의 발행 상태만 바꾸고 공개 화면을 갱신한다', asyn
     publishedAt: expect.any(Date),
   });
   expect(revalidateTag).toHaveBeenCalledWith('posts', { expire: 0 });
-  expect(after).not.toHaveBeenCalled();
   expect(await editTranslationStatus(postId, 'draft')).toMatchObject({
     success: true,
     status: 'draft',
   });
-  // 내릴 때만 나중에 한 번 더 비운다
-  expect(after).toHaveBeenCalledOnce();
+  // 내린 뒤에도 나중에 한 번 더 비운다
+  expect(after).toHaveBeenLastCalledWith(revalidatePostCachesAgain);
   expect(await readPost()).toEqual(before);
 });
 

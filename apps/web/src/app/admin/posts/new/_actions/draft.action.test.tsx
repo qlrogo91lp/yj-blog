@@ -29,7 +29,9 @@ describe('DraftAction', () => {
     await act(async () => {
       fireEvent.click(button);
     });
-    expect(vi.mocked(savePost).mock.calls[0][0].intent).toBe('save');
+    expect(savePost).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ intent: 'save', isManual: true })
+    );
   });
 
   it('published 글에서는 "저장" 라벨이고 알림 없이 저장한다', async () => {
@@ -48,7 +50,9 @@ describe('DraftAction', () => {
     await act(async () => {
       fireEvent.click(button);
     });
-    expect(vi.mocked(savePost).mock.calls[0][0].intent).toBe('save');
+    expect(savePost).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ intent: 'save', isManual: true })
+    );
     expect(toast.warning).not.toHaveBeenCalled();
   });
 

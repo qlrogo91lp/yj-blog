@@ -9,6 +9,7 @@ import {
 } from '@/db/queries/post-with-tags';
 import { posts } from '@/db/schema';
 import { isAdmin } from '@/lib/admin-auth';
+import { revalidateShownPost } from '@/lib/clean-unused-photos';
 import { findConstraint } from '@/lib/db-error';
 import { revalidatePostCaches } from '@/lib/revalidate-posts';
 import { postFormSchema } from '@/types/post';
@@ -29,6 +30,8 @@ type SavePostInput = {
   tagIds?: number[];
   /** save는 DB의 지금 발행 상태를 유지하고, publish만 공개한다 */
   intent: 'save' | 'publish';
+  /** 직접 누른 저장인지. 공개된 글이면 안 쓰는 사진을 지운다. 자동 저장은 쓰던 중이라 지우지 않는다 */
+  isManual?: boolean;
 };
 
 type SavePostResult =
@@ -41,8 +44,8 @@ type SavePostResult =
   | { success: false; error: string };
 
 /**
- * 글을 저장한다. 본문이나 썸네일에서 빠진 사진은 파일도 post_images 기록도 지우지 않는다.
- * 되돌리거나 다시 붙여 넣을 수 있고 다른 글이 쓸 수도 있다. 남긴 기록은 글을 삭제할 때 파일을 찾는 데 쓴다.
+ * 글을 저장한다. 발행하거나 공개된 글을 직접 눌러 저장했을 때만, 응답을 보낸 뒤 안 쓰는 사진을 지운다.
+ * 임시저장과 자동 저장은 지우지 않는다. 쓰는 중이라 되돌리거나 다시 붙여 넣을 수 있다.
  */
 export async function savePost(input: SavePostInput): Promise<SavePostResult> {
   if (!(await isAdmin())) {
@@ -97,7 +100,11 @@ export async function savePost(input: SavePostInput): Promise<SavePostResult> {
         return { success: false, error: '글을 찾을 수 없습니다' };
       }
 
-      revalidatePostCaches();
+      if (saved.status === 'published' && (isPublishing || input.isManual)) {
+        revalidateShownPost();
+      } else {
+        revalidatePostCaches();
+      }
       return { success: true, postId: input.postId, ...saved };
     } else {
       // INSERT
@@ -119,7 +126,8 @@ export async function savePost(input: SavePostInput): Promise<SavePostResult> {
         tagIds
       );
 
-      revalidatePostCaches();
+      if (isPublishing) revalidateShownPost();
+      else revalidatePostCaches();
       return { success: true, postId: newPost.id, status, publishedAt };
     }
   } catch (error) {

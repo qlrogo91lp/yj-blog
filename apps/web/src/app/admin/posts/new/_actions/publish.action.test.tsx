@@ -145,7 +145,7 @@ describe('PublishAction', () => {
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(savePost).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ intent: 'save' })
+      expect.objectContaining({ intent: 'save', isManual: true })
     );
     expect(push).toHaveBeenCalledWith('/posts/my-post');
   });

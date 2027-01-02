@@ -40,7 +40,10 @@ describe('AutoSaveProvider', () => {
       await vi.advanceTimersByTimeAsync(intervalMs);
     });
     expect(savePost).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(savePost).mock.calls[0][0].intent).toBe('save');
+    expect(savePost).toHaveBeenCalledWith(
+      // 직접 누른 저장으로 보내면 서버가 쓰던 사진을 지울 수 있다
+      expect.objectContaining({ intent: 'save', isManual: false })
+    );
   });
 
   it('응답이 끊긴 발행이 서버에서는 끝났으면, 자동저장 뒤 공개된 상태로 바꾸고 알린다', async () => {

@@ -32,7 +32,7 @@ export function PublishAction() {
   // 발행은 확인 창에서 확인했을 때만 한다. 공개된 글의 "완료"는 저장이라, 그 사이 비공개가 됐으면
   // 다시 공개하지 않는다
   const submit = async (intent: 'save' | 'publish') => {
-    const result = await submitPost(intent);
+    const result = await submitPost(intent, { isManual: true });
     if (!result.success) {
       reportSaveFailure(result);
       return result;

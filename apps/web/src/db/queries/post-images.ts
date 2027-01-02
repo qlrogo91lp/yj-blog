@@ -1,4 +1,5 @@
-import { sql } from 'drizzle-orm';
+import { and, eq, inArray, lt, ne, notExists, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { db } from '@/db';
 import { postImages, postTranslations, posts } from '@/db/schema';
 
@@ -11,12 +12,65 @@ import { postImages, postTranslations, posts } from '@/db/schema';
  */
 const keyPattern = sql`'%' || regexp_replace(${postImages.key}, '[^A-Za-z0-9]+', '%', 'g') || '%'`;
 
+const owner = alias(posts, 'owner');
+
+/**
+ * 글이 post_images의 사진을 쓰는지. 글에서 사진 주소를 담는 칸은 두 언어판의 본문과 대표 사진뿐이다.
+ * 사진 주소를 담는 칸을 늘리면 여기서도 봐야 한다. 발행 상태는 보지 않는다. 초안에서 쓰는 사진도 지킨다.
+ * 대표 사진이 없으면 false가 아니라 null이 나오므로, 쓰지 않는 글은 `is not true`로 찾는다.
+ */
+const isImageUsedBy = (post: typeof posts | typeof owner) => sql`(
+  ${post.content} like ${keyPattern}
+  or ${post.thumbnailUrl} like ${keyPattern}
+  or exists (
+    select 1 from ${postTranslations}
+    where ${postTranslations.postId} = ${post.id}
+      and ${postTranslations.content} like ${keyPattern}
+  )
+)`;
+
+/** 올린 지 이만큼 안 된 사진은 쓰지 않는 것으로 보지 않는다. 다른 편집 화면에 올려 두고 아직 저장하지 않았을 수 있다 */
+const unusedImageMinAge = sql`interval '1 hour'`;
+
+/**
+ * 어느 글에서도 쓰지 않는 사진. ids를 주면 그 가운데서만 찾는다.
+ *
+ * 제목이 빈 글은 새 글에 사진을 올릴 때 만든 초안이고, 한 번도 저장한 적이 없다(저장에는 제목이 필요하다).
+ * 제목을 쓰기 전에는 자동 저장도 돌지 않아 쓰는 중인 사진이 DB에 보이지 않으므로, 이 글의 사진은 뺀다.
+ */
+export async function selectUnusedImages(
+  ids?: number[]
+): Promise<{ id: number; key: string }[]> {
+  return db
+    .select({ id: postImages.id, key: postImages.key })
+    .from(postImages)
+    .innerJoin(owner, eq(owner.id, postImages.postId))
+    .where(
+      and(
+        ne(owner.title, ''),
+        ids && inArray(postImages.id, ids),
+        lt(postImages.createdAt, sql`now() - ${unusedImageMinAge}`),
+        // 거의 모든 사진은 올린 글에서 쓴다. 먼저 걸러야 사진마다 모든 글을 훑지 않는다
+        sql`${isImageUsedBy(owner)} is not true`,
+        notExists(
+          db
+            .select({ one: sql`1` })
+            .from(posts)
+            .where(isImageUsedBy(posts))
+        )
+      )
+    )
+    .orderBy(postImages.id);
+}
+
+/** 사진 기록을 지운다. 파일을 지운 뒤에 부른다. 기록이 없으면 남은 파일을 찾을 수 없다. */
+export async function deleteImageRecords(ids: number[]): Promise<void> {
+  await db.delete(postImages).where(inArray(postImages.id, ids));
+}
+
 /**
  * 글을 지운다(영어판, 댓글, 사진 기록은 cascade). 다른 글이 쓰는 사진의 기록은 그 글로 옮겨 남기고,
  * 아무도 쓰지 않아 파일을 지워도 되는 key를 돌려준다. 글이 없으면 null.
- *
- * 글에서 사진 주소를 담는 칸은 두 언어판의 본문과 대표 사진뿐이다. 사진 주소를 담는 칸을 늘리면
- * 여기서도 봐야 한다. 초안에서 쓰는 사진도 지킨다.
  *
  * neon-http는 대화형 트랜잭션이 없어 한 문장으로 실행한다. 나누면 중간에 실패했을 때 글은 남고
  * 기록만 옮겨지거나, 글과 함께 기록이 사라진다. cascade는 문장이 끝난 뒤 돌아서 옮긴 기록은 지우지 않는다.
@@ -28,15 +82,7 @@ export async function deletePostKeepingUsedImages(
     with images as (
       select ${postImages.id} as id, ${postImages.key} as key, (
         select ${posts.id} from ${posts}
-        where ${posts.id} <> ${postId} and (
-          ${posts.content} like ${keyPattern}
-          or ${posts.thumbnailUrl} like ${keyPattern}
-          or exists (
-            select 1 from ${postTranslations}
-            where ${postTranslations.postId} = ${posts.id}
-              and ${postTranslations.content} like ${keyPattern}
-          )
-        )
+        where ${posts.id} <> ${postId} and ${isImageUsedBy(posts)}
         order by ${posts.id}
         limit 1
       ) as user_id
