@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { savePost } from './_services/save-post';
-import { uploadImage } from './_services/upload-image';
 import { selectHasUnsaved, selectIsDirty, useNewPostStore } from './_store';
+import { sendPhoto } from './_utils/send-photo';
 
 vi.mock('./_services/save-post', () => ({
   savePost: vi.fn(),
 }));
-vi.mock('./_services/upload-image', () => ({
-  uploadImage: vi.fn(),
+vi.mock('./_utils/send-photo', () => ({
+  sendPhoto: vi.fn(),
 }));
 
 const store = () => useNewPostStore.getState();
@@ -697,16 +697,16 @@ describe('useNewPostStore 저장 중 다른 글을 열었을 때', () => {
 
     it('사진도 앞의 저장이 끝난 뒤에 보낸다', async () => {
       const { response, pending } = await saveAndReopen();
-      vi.mocked(uploadImage)
+      vi.mocked(sendPhoto)
         .mockReset()
         .mockResolvedValue({ url: 'a', postId: 1 });
       const upload = store().uploadPhoto(new File(['x'], 'a.png'), () => true);
       await new Promise((resolve) => setTimeout(resolve, 20));
-      expect(uploadImage).not.toHaveBeenCalled();
+      expect(sendPhoto).not.toHaveBeenCalled();
 
       response.resolve(saved);
       await Promise.all([pending, upload]);
-      expect(uploadImage).toHaveBeenCalledTimes(1);
+      expect(sendPhoto).toHaveBeenCalledTimes(1);
     });
 
     it('비워 둔 slug에 자동으로 만든 값은 옮기지 않는다', async () => {
@@ -754,7 +754,7 @@ describe('useNewPostStore 저장 중 다른 글을 열었을 때', () => {
 });
 
 describe('useNewPostStore 사진·태그와 저장이 겹칠 때', () => {
-  type Uploaded = Awaited<ReturnType<typeof uploadImage>>;
+  type Uploaded = Awaited<ReturnType<typeof sendPhoto>>;
   const photo = new File(['x'], 'a.png', { type: 'image/png' });
   const upload = () =>
     store().runEdit(async (isCurrent) => {
@@ -770,14 +770,14 @@ describe('useNewPostStore 사진·태그와 저장이 겹칠 때', () => {
     store().setTitle('제목');
     store().setContent('<p>본문</p>');
     vi.mocked(savePost).mockReset();
-    vi.mocked(uploadImage).mockReset();
+    vi.mocked(sendPhoto).mockReset();
     vi.mocked(savePost).mockImplementation(async (input) => ({
       success: true,
       postId: input.postId ?? 100,
       status: 'draft',
       publishedAt: null,
     }));
-    vi.mocked(uploadImage).mockImplementation(async (_, postId) => ({
+    vi.mocked(sendPhoto).mockImplementation(async (_, postId) => ({
       url: 'https://pub.example.com/a.png',
       postId: postId ?? 200,
     }));
@@ -790,7 +790,7 @@ describe('useNewPostStore 사진·태그와 저장이 겹칠 때', () => {
     await vi.waitFor(() => expect(savePost).toHaveBeenCalled());
     const uploading = upload();
     await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(uploadImage).not.toHaveBeenCalled();
+    expect(sendPhoto).not.toHaveBeenCalled();
 
     response.resolve({
       success: true,
@@ -800,7 +800,7 @@ describe('useNewPostStore 사진·태그와 저장이 겹칠 때', () => {
     });
     await Promise.all([saving, uploading]);
 
-    expect(vi.mocked(uploadImage).mock.calls[0][1]).toBe(100);
+    expect(vi.mocked(sendPhoto).mock.calls[0][1]).toBe(100);
     expect(store().postId).toBe(100);
     // 사진은 저장이 끝난 뒤 본문에 들어갔으므로 다음 저장에 남는다
     expect(selectIsDirty(store())).toBe(true);
@@ -808,9 +808,9 @@ describe('useNewPostStore 사진·태그와 저장이 겹칠 때', () => {
 
   it('사진을 올리는 중에 저장하면 업로드가 만든 글에 사진이 든 본문을 저장한다', async () => {
     const response = deferred<Uploaded>();
-    vi.mocked(uploadImage).mockReturnValueOnce(response.promise);
+    vi.mocked(sendPhoto).mockReturnValueOnce(response.promise);
     const uploading = upload();
-    await vi.waitFor(() => expect(uploadImage).toHaveBeenCalled());
+    await vi.waitFor(() => expect(sendPhoto).toHaveBeenCalled());
     const saving = store().submitPost('save');
     expect(store().saveStatus).toBe('saving');
     response.resolve({ url: 'https://pub.example.com/a.png', postId: 200 });
@@ -828,7 +828,7 @@ describe('useNewPostStore 사진·태그와 저장이 겹칠 때', () => {
   it('새 글에 사진 두 장을 동시에 올려도 초안을 하나만 만든다', async () => {
     await Promise.all([upload(), upload()]);
 
-    expect(vi.mocked(uploadImage).mock.calls.map((call) => call[1])).toEqual([
+    expect(vi.mocked(sendPhoto).mock.calls.map((call) => call[1])).toEqual([
       null,
       200,
     ]);
@@ -836,7 +836,7 @@ describe('useNewPostStore 사진·태그와 저장이 겹칠 때', () => {
   });
 
   it('업로드가 실패하거나 끊겨도 저장이 이어진다', async () => {
-    vi.mocked(uploadImage)
+    vi.mocked(sendPhoto)
       .mockResolvedValueOnce({ error: '이유' })
       .mockRejectedValueOnce(new TypeError('Failed to fetch'));
     const uploads = Promise.all([upload(), upload()]);
@@ -851,9 +851,9 @@ describe('useNewPostStore 사진·태그와 저장이 겹칠 때', () => {
 
   it('올리는 중에 다른 글을 열면 그 글에 번호도 사진도 넣지 않는다', async () => {
     const response = deferred<Uploaded>();
-    vi.mocked(uploadImage).mockReturnValueOnce(response.promise);
+    vi.mocked(sendPhoto).mockReturnValueOnce(response.promise);
     const uploading = upload();
-    await vi.waitFor(() => expect(uploadImage).toHaveBeenCalled());
+    await vi.waitFor(() => expect(sendPhoto).toHaveBeenCalled());
     store().reset();
     const before = store();
     response.resolve({ url: 'https://pub.example.com/a.png', postId: 200 });
@@ -872,7 +872,7 @@ describe('useNewPostStore 사진·태그와 저장이 겹칠 때', () => {
     compressed.resolve();
 
     expect(await uploading).toBeNull();
-    expect(uploadImage).not.toHaveBeenCalled();
+    expect(sendPhoto).not.toHaveBeenCalled();
   });
 
   it('첫 사진을 올리는 동안 건 저장이 거절돼도 slug를 새 제목으로 다시 만든다', async () => {

@@ -16,6 +16,7 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
+import { useFollowUpPress } from '../../_hooks/useFollowUpPress';
 import type { ImageAlign, ImageSize } from '../../_utils/image-extension';
 import { EditorInput } from '../editor-input';
 
@@ -56,6 +57,7 @@ export function ImageToolbar({
   onDelete,
 }: Props) {
   const alignDisabled = size !== 'small';
+  const isFollowUpPress = useFollowUpPress();
 
   return (
     <div
@@ -134,7 +136,11 @@ export function ImageToolbar({
       <button
         type="button"
         aria-label="이미지 삭제"
-        onClick={onDelete}
+        // 두 번 누르면 이어서 골라진 다음 사진까지 지워진다
+        onClick={(e) => {
+          if (isFollowUpPress(e)) return;
+          onDelete();
+        }}
         className="flex size-10 items-center justify-center rounded-md text-destructive hover:bg-destructive/10 cursor-pointer"
       >
         <Trash2 size={20} />

@@ -18,7 +18,7 @@ vi.mock('../_handlers/leave-guard.handler', () => ({
 }));
 vi.mock('../_services/save-post', () => ({ savePost: vi.fn() }));
 vi.mock('../_services/add-tag', () => ({ addTag: vi.fn() }));
-vi.mock('../_services/upload-image', () => ({ uploadImage: vi.fn() }));
+vi.mock('../_utils/send-photo', () => ({ sendPhoto: vi.fn() }));
 vi.mock('../_services/generate-excerpt', () => ({ generateExcerpt: vi.fn() }));
 
 const store = () => useNewPostStore.getState();

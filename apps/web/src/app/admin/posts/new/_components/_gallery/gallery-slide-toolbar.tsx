@@ -7,6 +7,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
+import { useFollowUpPress } from '../../_hooks/useFollowUpPress';
 import { EditorInput } from '../editor-input';
 
 type Props = {
@@ -30,6 +31,8 @@ export function GallerySlideToolbar({
   onAltChange,
   onDelete,
 }: Props) {
+  const isFollowUpPress = useFollowUpPress();
+
   return (
     <div
       className="flex flex-wrap items-center gap-0.5 rounded-md border border-border bg-background p-1 shadow-md"
@@ -95,7 +98,11 @@ export function GallerySlideToolbar({
       <button
         type="button"
         aria-label="슬라이드 삭제"
-        onClick={onDelete}
+        // 두 번 누르기의 두 번째가 그 자리에 뜬 이 버튼에 와도 지우지 않는다
+        onClick={(e) => {
+          if (isFollowUpPress(e)) return;
+          onDelete();
+        }}
         className="flex size-10 items-center justify-center rounded-md text-destructive hover:bg-destructive/10 cursor-pointer"
       >
         <Trash2 size={20} />

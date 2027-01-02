@@ -1,10 +1,10 @@
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { removePost } from '@/app/admin/posts/_services/remove-post';
+import { uploadImage } from '@/app/admin/posts/images/upload-image';
 import { db } from '@/db';
 import { postImages, posts } from '@/db/schema';
 import { savePost } from './save-post';
-import { uploadImage } from './upload-image';
 
 /** 가짜 저장소에 있는 파일. 올리면 늘고 지우면 준다 */
 const files = vi.hoisted(() => {

@@ -55,6 +55,25 @@ describe('ImageToolbar', () => {
     expect(onDelete).toHaveBeenCalled();
   });
 
+  // iPhone은 두 번째 두드림도 detail이 1이다
+  it.each([2, 1])(
+    '삭제 버튼을 두 번 눌러도(두 번째 detail %i) 한 번만 지운다',
+    async (detail) => {
+      const onDelete = vi.fn();
+      render(<ImageToolbar {...baseProps} onDelete={onDelete} />);
+      const button = screen.getByRole('button', { name: '이미지 삭제' });
+      const wait = () => new Promise((resolve) => setTimeout(resolve, 450));
+      await wait();
+      fireEvent.click(button, { detail: 1 });
+      fireEvent.click(button, { detail });
+      expect(onDelete).toHaveBeenCalledTimes(1);
+      // 조금 띄우면 다음 사진을 지운다
+      await wait();
+      fireEvent.click(button, { detail: 1 });
+      expect(onDelete).toHaveBeenCalledTimes(2);
+    }
+  );
+
   it('size=full 이면 정렬 버튼 3개 모두 disabled', () => {
     render(<ImageToolbar {...baseProps} size="full" />);
     expect(screen.getByRole('button', { name: '왼쪽 정렬' })).toBeDisabled();

@@ -17,7 +17,7 @@ vi.mock('./image-bubble-menu.action', () => ({
   ImageBubbleMenuAction: () => null,
 }));
 vi.mock('../_services/save-post', () => ({ savePost: vi.fn() }));
-vi.mock('../_services/upload-image', () => ({ uploadImage: vi.fn() }));
+vi.mock('../_utils/send-photo', () => ({ sendPhoto: vi.fn() }));
 
 const store = () => useNewPostStore.getState();
 const editor = () => shared.editor as Editor;

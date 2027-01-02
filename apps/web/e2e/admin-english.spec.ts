@@ -52,7 +52,10 @@ test('영어판을 만들고 발행한 뒤 한국어판만 내리고, 영어판�
 
   await test.step('만들기를 눌러도 고치기 전에는 저장하지 않는다', async () => {
     await makeLink.click();
-    await expect(page).toHaveURL(/\/admin\/posts\/\d+\/edit\/en$/);
+    // 개발 서버는 이 화면을 처음 열 때 만드느라 늦다
+    await expect(page).toHaveURL(/\/admin\/posts\/\d+\/edit\/en$/, {
+      timeout: 30_000,
+    });
     // 한국어 본문이 채워져 있다
     await expect(page.locator('.ProseMirror')).not.toBeEmpty();
     await expect(

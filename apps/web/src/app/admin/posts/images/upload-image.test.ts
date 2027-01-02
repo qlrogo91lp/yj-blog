@@ -78,6 +78,21 @@ describe('uploadImage', () => {
     expect(putObjectArgs[0].Bucket).toBe('test-bucket');
   });
 
+  it.each([
+    ['사진이 아닌 파일', new File(['x'], 'a.html', { type: 'text/html' })],
+    [
+      '10MB를 넘는 파일',
+      new File([new Uint8Array(10 * 1024 * 1024 + 1)], 'a.png', {
+        type: 'image/png',
+      }),
+    ],
+  ])('%s은 올리지 않는다', async (_, file) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    expect(await uploadImage(formData, 42)).toHaveProperty('error');
+    expect(putObjectArgs).toHaveLength(0);
+  });
+
   it('업로드된 공개 URL을 반환한다', async () => {
     const result = await uploadImage(buildFormData(), 42);
 

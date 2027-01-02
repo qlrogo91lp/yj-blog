@@ -1,9 +1,18 @@
 'use client';
 
+import type { CSSProperties } from 'react';
 import { type NodeViewProps, NodeViewWrapper } from '@tiptap/react';
 import { cn } from '@/lib/utils';
-import { CoverButtonAction } from '../../_actions/cover-button.action';
+import { PhotoBadgeAction } from '../../_actions/photo-badge.action';
+import { useNewPostStore } from '../../_store';
 import type { ImageAlign, ImageSize } from '../../_utils/image-extension';
+import type { Photo } from '../../_utils/photo-state';
+import { PhotoImage } from '../photo-image';
+
+/** 다 올라간 사진이 차지할 폭(prose.css의 단일 이미지 규칙)을 미리 정한다 */
+function getFrameWidth({ width, height }: Photo): string {
+  return `min(100%, ${width}px, calc(80vh * ${width / height}))`;
+}
 
 /**
  * 본문 이미지 NodeView.
@@ -14,13 +23,22 @@ export function ImageNodeView({
   editor,
   node,
   updateAttributes,
+  deleteNode,
   selected,
 }: NodeViewProps) {
   const size = (node.attrs.size as ImageSize) ?? 'default';
   const align = (node.attrs.align as ImageAlign) ?? 'center';
-  const src = node.attrs.src as string;
+  const uploadId = node.attrs.uploadId as string | null;
+  const photo = useNewPostStore((s) =>
+    uploadId ? s.photos[uploadId] : undefined
+  );
+  const src = photo?.url ?? (node.attrs.src as string | null);
   const alt = (node.attrs.alt as string) ?? '';
   const caption = (node.attrs.caption as string) ?? '';
+
+  const isFramed = !!photo?.width;
+  const frameStyle: CSSProperties | undefined =
+    isFramed && size !== 'full' ? { width: getFrameWidth(photo) } : undefined;
 
   return (
     <NodeViewWrapper
@@ -31,16 +49,18 @@ export function ImageNodeView({
     >
       {/* 세로 사진은 본문 폭보다 좁으므로, 대표 버튼이 본문 칸이 아니라 사진에 붙게 감싼다 */}
       <div
+        data-photo-id={uploadId ?? undefined}
+        style={frameStyle}
         className={cn(
-          'relative max-w-full',
+          'relative isolate max-w-full scroll-mt-28 scroll-mb-18',
           size === 'full' ? 'w-full' : 'w-fit',
           align !== 'left' && 'ml-auto',
           align !== 'right' && 'mr-auto'
         )}
       >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
+        <PhotoImage
           src={src}
+          photo={photo}
           alt={alt}
           data-size={size}
           data-align={align}
@@ -49,8 +69,20 @@ export function ImageNodeView({
             'peer cursor-grab active:cursor-grabbing',
             selected && 'ring-2 ring-primary ring-offset-2'
           )}
+          style={
+            isFramed
+              ? { width: '100%', height: 'auto', maxHeight: 'none' }
+              : undefined
+          }
         />
-        <CoverButtonAction editor={editor} src={src} selected={selected} />
+        <PhotoBadgeAction
+          editor={editor}
+          src={src}
+          uploadId={uploadId}
+          photo={photo}
+          selected={selected}
+          onRemove={deleteNode}
+        />
       </div>
       {(selected || caption) && (
         <input
